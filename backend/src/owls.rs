@@ -6,7 +6,8 @@ use std::time::Duration;
 
 use chrono::{DateTime, Utc};
 use krafka::consumer::GroupProtocol;
-use tokio::sync::Semaphore;
+use tokio::sync::{Semaphore, watch};
+use tokio::task::JoinHandle;
 use tracing::{info, warn};
 use uuid::Uuid;
 
@@ -23,23 +24,26 @@ use crate::stream_buddy::{poll_remote_upload, trigger_remote_upload};
 use crate::vault::invalidate_feed_cache;
 
 /// Spawns all background Kafka workers and the periodic auto-refresh scheduler.
-pub fn spawn_all(state: AppState) {
+/// Returns join handles for the Kafka consumers so shutdown can call `consumer.close()`.
+pub fn spawn_all(state: AppState, shutdown: watch::Receiver<bool>) -> Vec<JoinHandle<()>> {
+    let mut handles = Vec::new();
     if state.courier.is_some() {
-        let s1 = state.clone();
-        tokio::spawn(async move { run_views_flusher(s1).await });
+        let (s1, rx1) = (state.clone(), shutdown.clone());
+        handles.push(tokio::spawn(async move { run_views_flusher(s1, rx1).await }));
 
-        let s2 = state.clone();
-        tokio::spawn(async move { run_opensearch_indexer(s2).await });
+        let (s2, rx2) = (state.clone(), shutdown.clone());
+        handles.push(tokio::spawn(async move { run_opensearch_indexer(s2, rx2).await }));
 
-        let s3 = state.clone();
-        tokio::spawn(async move { run_batch_upload_worker(s3).await });
+        let (s3, rx3) = (state.clone(), shutdown.clone());
+        handles.push(tokio::spawn(async move { run_batch_upload_worker(s3, rx3).await }));
     }
 
     let s4 = state;
-    tokio::spawn(async move { run_auto_refresh_scheduler(s4).await });
+    tokio::spawn(async move { run_auto_refresh_scheduler(s4, shutdown).await });
+    handles
 }
 
-async fn run_views_flusher(state: AppState) {
+async fn run_views_flusher(state: AppState, mut shutdown: watch::Receiver<bool>) {
     let (Some(courier), Some(db)) = (&state.courier, &state.db) else {
         return;
     };
@@ -55,6 +59,7 @@ async fn run_views_flusher(state: AppState) {
     };
     if let Err(err) = consumer.subscribe([TOPIC_VIDEO_VIEWS]).await {
         warn!("[ViewsFlusher] Failed to subscribe: {err}");
+        let _ = consumer.close().await;
         return;
     }
     info!("[ViewsFlusher] Listening on {TOPIC_VIDEO_VIEWS} (group: {GROUP_VIEWS_FLUSHER})");
@@ -65,6 +70,7 @@ async fn run_views_flusher(state: AppState) {
 
     loop {
         tokio::select! {
+            _ = shutdown.changed() => break,
             _ = ticker.tick() => {
                 if pending_counts.is_empty() && pending_users.is_empty() {
                     continue;
@@ -119,9 +125,10 @@ async fn run_views_flusher(state: AppState) {
             }
         }
     }
+    let _ = consumer.close().await;
 }
 
-async fn run_opensearch_indexer(state: AppState) {
+async fn run_opensearch_indexer(state: AppState, mut shutdown: watch::Receiver<bool>) {
     let (Some(courier), Some(db), Some(os)) = (&state.courier, &state.db, &state.opensearch) else {
         return;
     };
@@ -137,12 +144,17 @@ async fn run_opensearch_indexer(state: AppState) {
     };
     if let Err(err) = consumer.subscribe([TOPIC_VIDEO_LIFECYCLE]).await {
         warn!("[OpenSearchIndexer] Failed to subscribe: {err}");
+        let _ = consumer.close().await;
         return;
     }
     info!("[OpenSearchIndexer] Listening on {TOPIC_VIDEO_LIFECYCLE}");
 
     loop {
-        match consumer.recv().await {
+        let msg = tokio::select! {
+            _ = shutdown.changed() => break,
+            m = consumer.recv() => m,
+        };
+        match msg {
             Ok(Some(rec)) => {
                 let Some(raw) = rec.value_str() else { continue };
                 let Ok(ev) = serde_json::from_str::<VideoLifecycleEvent>(raw) else {
@@ -211,9 +223,10 @@ async fn run_opensearch_indexer(state: AppState) {
             }
         }
     }
+    let _ = consumer.close().await;
 }
 
-async fn run_batch_upload_worker(state: AppState) {
+async fn run_batch_upload_worker(state: AppState, mut shutdown: watch::Receiver<bool>) {
     let Some(courier) = state.courier.clone() else {
         return;
     };
@@ -232,6 +245,7 @@ async fn run_batch_upload_worker(state: AppState) {
     };
     if let Err(err) = consumer.subscribe([TOPIC_BATCH_UPLOAD_JOBS]).await {
         warn!("[BatchUploadWorker] Failed to subscribe: {err}");
+        let _ = consumer.close().await;
         return;
     }
     info!(
@@ -241,7 +255,11 @@ async fn run_batch_upload_worker(state: AppState) {
     let sem = Arc::new(Semaphore::new(BATCH_UPLOAD_CONCURRENCY));
 
     loop {
-        match consumer.recv().await {
+        let msg = tokio::select! {
+            _ = shutdown.changed() => break,
+            m = consumer.recv() => m,
+        };
+        match msg {
             Ok(Some(rec)) => {
                 let Some(raw) = rec.value_str() else { continue };
                 let Ok(job) = serde_json::from_str::<BatchUploadJobEvent>(raw) else {
@@ -264,6 +282,7 @@ async fn run_batch_upload_worker(state: AppState) {
             }
         }
     }
+    let _ = consumer.close().await;
 }
 
 async fn process_batch_job(state: AppState, job: BatchUploadJobEvent) {
@@ -342,13 +361,17 @@ async fn process_batch_job(state: AppState, job: BatchUploadJobEvent) {
     }
 }
 
-async fn run_auto_refresh_scheduler(state: AppState) {
+async fn run_auto_refresh_scheduler(state: AppState, mut shutdown: watch::Receiver<bool>) {
     let mut ticker = tokio::time::interval(Duration::from_secs(6 * 3600));
     ticker.tick().await; // skip immediate tick on startup
     loop {
-        ticker.tick().await;
-        if let Err(err) = run_auto_refresh_cycle(&state, Duration::from_secs(28 * 86400), 10).await {
-            warn!("[AutoRefresh] Scheduled cycle error: {err}");
+        tokio::select! {
+            _ = shutdown.changed() => break,
+            _ = ticker.tick() => {
+                if let Err(err) = run_auto_refresh_cycle(&state, Duration::from_secs(28 * 86400), 10).await {
+                    warn!("[AutoRefresh] Scheduled cycle error: {err}");
+                }
+            }
         }
     }
 }

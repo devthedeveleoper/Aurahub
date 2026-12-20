@@ -105,11 +105,12 @@ async fn main() {
         ])
         .allow_headers([ORIGIN, CONTENT_TYPE, ACCEPT, AUTHORIZATION]);
 
+    let (shutdown_tx, shutdown_rx) = tokio::sync::watch::channel(false);
     let courier = courier::Courier::from_config(&cfg).await;
     let courier_shutdown = courier.clone();
     let port = cfg.port;
     let state = AppState::new(pool, cache, opensearch, courier, cfg);
-    owls::spawn_all(state.clone());
+    let worker_handles = owls::spawn_all(state.clone(), shutdown_rx);
     let app = doors::build_router(state)
         .layer(cors)
         .layer(CompressionLayer::new())
@@ -133,6 +134,10 @@ async fn main() {
     .await
     {
         error!("Server error: {err}");
+    }
+    let _ = shutdown_tx.send(true);
+    for handle in worker_handles {
+        let _ = tokio::time::timeout(std::time::Duration::from_secs(5), handle).await;
     }
     if let Some(c) = courier_shutdown {
         c.close().await;
