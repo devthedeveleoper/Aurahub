@@ -636,6 +636,13 @@ pub async fn delete_user(
         );
     }
     let db = state.db.as_ref().unwrap();
+    let user_videos: Vec<(Uuid, String)> =
+        sqlx::query_as("SELECT id, file_id FROM videos WHERE uploader_id = $1")
+            .bind(uid)
+            .fetch_all(db)
+            .await
+            .unwrap_or_default();
+
     if sqlx::query("DELETE FROM users WHERE id = $1")
         .bind(uid)
         .execute(db)
@@ -644,6 +651,30 @@ pub async fn delete_user(
     {
         return json_msg(StatusCode::INTERNAL_SERVER_ERROR, "Failed to delete user");
     }
+
+    for (vid, file_id) in user_videos {
+        let vid_str = vid.to_string();
+        if let Some(os) = &state.opensearch {
+            let _ = os.delete_video(&vid_str).await;
+        }
+        if !file_id.trim().is_empty() {
+            let fid = file_id.clone();
+            tokio::spawn(async move {
+                let _ = delete_streamtape_file(&fid).await;
+            });
+        }
+        if let Some(cache) = &state.cache {
+            let mut conn = cache.clone();
+            let mut keys = vec![format!("thumbnail:{vid_str}"), format!("stream:{vid_str}")];
+            if !file_id.is_empty() {
+                keys.push(format!("thumbnail:{file_id}"));
+                keys.push(format!("stream:{file_id}"));
+            }
+            let _: Result<(), _> = conn.del(keys).await;
+        }
+    }
+    invalidate_feed_cache(&state.cache).await;
+
     Json(json!({ "message": "User deleted successfully" })).into_response()
 }
 

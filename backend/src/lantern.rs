@@ -244,16 +244,22 @@ impl Lantern {
         if video_id.is_empty() {
             return Ok(());
         }
-        let url = format!("{}/{INDEX_VIDEOS}/_doc/{video_id}", self.base_url);
+        let url = format!("{}/{INDEX_VIDEOS}/_doc/{video_id}?refresh=wait_for", self.base_url);
         let resp = self
             .auth(self.client.delete(url))
             .send()
             .await
-            .map_err(|e| e.to_string())?;
+            .map_err(|e| {
+                warn!("[OpenSearch] delete_video {video_id} request failed: {e}");
+                e.to_string()
+            })?;
         if resp.status().is_success() || resp.status() == StatusCode::NOT_FOUND {
             Ok(())
         } else {
-            Err(format!("HTTP {}", resp.status()))
+            let status = resp.status();
+            let text = resp.text().await.unwrap_or_default();
+            warn!("[OpenSearch] delete_video {video_id} failed ({status}): {text}");
+            Err(format!("HTTP {status}: {text}"))
         }
     }
 
