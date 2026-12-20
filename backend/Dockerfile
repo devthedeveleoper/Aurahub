@@ -1,10 +1,11 @@
-# Stage 1: Build release binary
-FROM rust:1.95-slim AS builder
+# Stage 1: Build release binary (bookworm matches runtime glibc)
+FROM rust:1.100-slim-bookworm AS builder
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential cmake pkg-config ca-certificates && \
     rm -rf /var/lib/apt/lists/*
 
+ENV CARGO_TERM_COLOR=never
 WORKDIR /app
 COPY Cargo.toml Cargo.lock schema.sql ./
 COPY src ./src
