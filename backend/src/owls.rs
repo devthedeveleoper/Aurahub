@@ -1,12 +1,16 @@
 //! Owls — background workers (views flusher, OpenSearch indexer, batch uploader, auto-refresher).
 
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::time::Duration;
 
 use chrono::{DateTime, Utc};
 use krafka::consumer::GroupProtocol;
+use tokio::sync::Semaphore;
 use tracing::{info, warn};
 use uuid::Uuid;
+
+const BATCH_UPLOAD_CONCURRENCY: usize = 6;
 
 use crate::courier::{
     BatchUploadJobEvent, GROUP_BATCH_UPLOAD_JOBS, GROUP_OPENSEARCH_INDEXER, GROUP_VIEWS_FLUSHER,
@@ -210,9 +214,12 @@ async fn run_opensearch_indexer(state: AppState) {
 }
 
 async fn run_batch_upload_worker(state: AppState) {
-    let (Some(courier), Some(db)) = (&state.courier, &state.db) else {
+    let Some(courier) = state.courier.clone() else {
         return;
     };
+    if state.db.is_none() {
+        return;
+    }
     let Ok(consumer) = courier
         .kafka
         .consumer(GROUP_BATCH_UPLOAD_JOBS)
@@ -227,7 +234,11 @@ async fn run_batch_upload_worker(state: AppState) {
         warn!("[BatchUploadWorker] Failed to subscribe: {err}");
         return;
     }
-    info!("[BatchUploadWorker] Listening on {TOPIC_BATCH_UPLOAD_JOBS}");
+    info!(
+        "[BatchUploadWorker] Listening on {TOPIC_BATCH_UPLOAD_JOBS} (concurrency: {BATCH_UPLOAD_CONCURRENCY})"
+    );
+
+    let sem = Arc::new(Semaphore::new(BATCH_UPLOAD_CONCURRENCY));
 
     loop {
         match consumer.recv().await {
@@ -236,76 +247,97 @@ async fn run_batch_upload_worker(state: AppState) {
                 let Ok(job) = serde_json::from_str::<BatchUploadJobEvent>(raw) else {
                     continue;
                 };
-                let Ok(user_id) = Uuid::parse_str(&job.user_id) else {
-                    continue;
-                };
-                let folder = &state.config.upload_folder_id;
-                let remote_id = match trigger_remote_upload(&job.video_url, folder).await {
-                    Ok(id) => id,
-                    Err(err) => {
-                        warn!("[BatchUploadWorker] Trigger failed for {}: {err}", job.job_id);
-                        continue;
-                    }
-                };
-                let link_id = match poll_remote_upload(&remote_id, Duration::from_secs(600)).await {
-                    Ok(id) => id,
-                    Err(err) => {
-                        warn!("[BatchUploadWorker] Poll failed for {}: {err}", job.job_id);
-                        continue;
-                    }
-                };
-                let vis = match job.visibility.as_str() {
-                    "private" => "private",
-                    "unlisted" => "unlisted",
-                    _ => "public",
-                };
-                let stream_url = format!("https://streamtape.com/e/{link_id}/");
-                let saved = sqlx::query_scalar::<_, Uuid>(
-                    "INSERT INTO videos (title, file_id, category, visibility, uploader_id, is_short, is_adult, streamtape_url, streamtape_status)
-                     VALUES ($1, $2, $3, $4::video_visibility, $5, $6, $7, $8, 'active'::streamtape_status)
-                     RETURNING id",
-                )
-                .bind(&job.title)
-                .bind(&link_id)
-                .bind((!job.category.is_empty()).then_some(job.category.clone()))
-                .bind(vis)
-                .bind(user_id)
-                .bind(job.is_short)
-                .bind(job.is_adult)
-                .bind(&stream_url)
-                .fetch_one(db)
-                .await;
-
-                if let Ok(vid) = saved {
-                    if let Ok(pid) = Uuid::parse_str(&job.playlist_id) {
-                        let _ = sqlx::query(
-                            "INSERT INTO playlist_videos (playlist_id, video_id) VALUES ($1, $2) ON CONFLICT DO NOTHING",
-                        )
-                        .bind(pid)
-                        .bind(vid)
-                        .execute(db)
-                        .await;
-                    }
-                    invalidate_feed_cache(&state.cache).await;
-                    let vid_str = vid.to_string();
-                    let _ = courier
-                        .publish(
-                            TOPIC_VIDEO_LIFECYCLE,
-                            &vid_str,
-                            &VideoLifecycleEvent {
-                                action: "created".to_string(),
-                                video_id: vid_str.clone(),
-                                timestamp: Utc::now(),
-                            },
-                        )
-                        .await;
-                }
+                // Spawn immediately so consumer.recv() keeps polling and never trips max.poll.interval.ms.
+                let state_job = state.clone();
+                let sem_job = sem.clone();
+                tokio::spawn(async move {
+                    let Ok(_permit) = sem_job.acquire_owned().await else {
+                        return;
+                    };
+                    process_batch_job(state_job, job).await;
+                });
             }
             Ok(None) => break,
             Err(err) => {
                 warn!("[BatchUploadWorker] recv error: {err}");
                 tokio::time::sleep(Duration::from_secs(2)).await;
             }
+        }
+    }
+}
+
+async fn process_batch_job(state: AppState, job: BatchUploadJobEvent) {
+    let (Some(courier), Some(db)) = (&state.courier, &state.db) else {
+        return;
+    };
+    let Ok(user_id) = Uuid::parse_str(&job.user_id) else {
+        return;
+    };
+    let folder = &state.config.upload_folder_id;
+    let remote_id = match trigger_remote_upload(&job.video_url, folder).await {
+        Ok(id) => id,
+        Err(err) => {
+            warn!("[BatchUploadWorker] Trigger failed for {}: {err}", job.job_id);
+            return;
+        }
+    };
+    let link_id = match poll_remote_upload(&remote_id, Duration::from_secs(600)).await {
+        Ok(id) => id,
+        Err(err) => {
+            warn!("[BatchUploadWorker] Poll failed for {}: {err}", job.job_id);
+            return;
+        }
+    };
+    let vis = match job.visibility.as_str() {
+        "private" => "private",
+        "unlisted" => "unlisted",
+        _ => "public",
+    };
+    let stream_url = format!("https://streamtape.com/e/{link_id}/");
+    let saved = sqlx::query_scalar::<_, Uuid>(
+        "INSERT INTO videos (title, file_id, category, visibility, uploader_id, is_short, is_adult, streamtape_url, streamtape_status)
+         VALUES ($1, $2, $3, $4::video_visibility, $5, $6, $7, $8, 'active'::streamtape_status)
+         RETURNING id",
+    )
+    .bind(&job.title)
+    .bind(&link_id)
+    .bind((!job.category.is_empty()).then_some(job.category.clone()))
+    .bind(vis)
+    .bind(user_id)
+    .bind(job.is_short)
+    .bind(job.is_adult)
+    .bind(&stream_url)
+    .fetch_one(db)
+    .await;
+
+    match saved {
+        Ok(vid) => {
+            if let Ok(pid) = Uuid::parse_str(&job.playlist_id) {
+                let _ = sqlx::query(
+                    "INSERT INTO playlist_videos (playlist_id, video_id) VALUES ($1, $2) ON CONFLICT DO NOTHING",
+                )
+                .bind(pid)
+                .bind(vid)
+                .execute(db)
+                .await;
+            }
+            invalidate_feed_cache(&state.cache).await;
+            let vid_str = vid.to_string();
+            let _ = courier
+                .publish(
+                    TOPIC_VIDEO_LIFECYCLE,
+                    &vid_str,
+                    &VideoLifecycleEvent {
+                        action: "created".to_string(),
+                        video_id: vid_str.clone(),
+                        timestamp: Utc::now(),
+                    },
+                )
+                .await;
+            info!("[BatchUploadWorker] Saved video {vid_str} ({})", job.title);
+        }
+        Err(err) => {
+            warn!("[BatchUploadWorker] DB insert failed for {} ({link_id}): {err}", job.job_id);
         }
     }
 }

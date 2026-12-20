@@ -221,43 +221,71 @@
 			targetPlaylistId = selectedPlaylistId;
 		}
 
-		// 1. Production Kafka Pipeline: Dispatch entire batch to background worker
-		try {
-			items.forEach((item) => {
-				if (item.title.trim() && item.videoUrl.trim() && item.status !== 'completed') {
-					item.status = 'queuing';
-					item.progress = 5;
-					item.error = '';
-				}
+		// 1. Production Kafka Pipeline: Dispatch in chunks of 50 so large batches (e.g. 1500+) never time out
+		const BATCH_CHUNK_SIZE = 50;
+		const queueTargets = items.filter(
+			(item) => item.title.trim() && item.videoUrl.trim() && item.status !== 'completed'
+		);
+		let enqueuedAny = false;
+		let batchUnavailable = false;
+
+		for (let i = 0; i < queueTargets.length; i += BATCH_CHUNK_SIZE) {
+			if (abortFlag) break;
+			const chunk = queueTargets.slice(i, i + BATCH_CHUNK_SIZE);
+			chunk.forEach((item) => {
+				item.status = 'queuing';
+				item.progress = 5;
+				item.error = '';
 			});
 
-			const batchPayload = {
-				playlistId: targetPlaylistId,
-				category,
-				visibility: 'public',
-				isShort,
-				isAdult,
-				items: validItems.map((i) => ({ title: i.title.trim(), videoUrl: i.videoUrl.trim() }))
-			};
+			try {
+				const batchPayload = {
+					playlistId: targetPlaylistId,
+					category,
+					visibility: 'public',
+					isShort,
+					isAdult,
+					items: chunk.map((it) => ({ title: it.title.trim(), videoUrl: it.videoUrl.trim() }))
+				};
 
-			const batchRes = await fetchApi('/videos/remote-upload/batch', {
-				method: 'POST',
-				body: JSON.stringify(batchPayload)
-			});
+				const batchRes = await fetchApi('/videos/remote-upload/batch', {
+					method: 'POST',
+					body: JSON.stringify(batchPayload)
+				});
 
-			if (batchRes && batchRes.enqueuedCount > 0) {
-				// Successfully enqueued to Kafka! The server worker handles remote download & polling in parallel.
-				isRunning = false;
-				items.forEach((item) => {
-					if (item.status === 'queuing') {
+				if (batchRes && batchRes.enqueuedCount > 0) {
+					enqueuedAny = true;
+					chunk.forEach((item) => {
 						item.status = 'downloading';
 						item.progress = 10;
-					}
+					});
+				} else if (!enqueuedAny) {
+					batchUnavailable = true;
+					break;
+				} else {
+					chunk.forEach((item) => {
+						item.status = 'error';
+						item.error = 'No valid items queued in this chunk.';
+					});
+				}
+			} catch (batchErr: any) {
+				const msg = String(batchErr?.message || '');
+				// Only fall back to browser pool if Kafka endpoint itself is unavailable before any chunk queued.
+				if (!enqueuedAny && (msg.includes('503') || msg.includes('not configured') || msg.includes('404'))) {
+					console.warn('Kafka batch endpoint unavailable, falling back to parallel worker pool:', batchErr);
+					batchUnavailable = true;
+					break;
+				}
+				chunk.forEach((item) => {
+					item.status = 'error';
+					item.error = msg || 'Failed to enqueue chunk (check server before retrying to avoid duplicates).';
 				});
-				return;
 			}
-		} catch (batchErr) {
-			console.warn('Kafka batch endpoint unavailable, falling back to parallel worker pool:', batchErr);
+		}
+
+		if (enqueuedAny || !batchUnavailable) {
+			isRunning = false;
+			return;
 		}
 
 		// 2. Parallel Worker Pool Fallback (Concurrency = 3)

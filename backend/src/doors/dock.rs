@@ -9,6 +9,7 @@ use axum::http::header::CONTENT_TYPE;
 use axum::http::{HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use chrono::{DateTime, Utc};
+use futures_util::stream::{self, StreamExt};
 use reqwest::Method;
 use reqwest::multipart::{Form, Part};
 use serde::Deserialize;
@@ -533,51 +534,78 @@ pub async fn batch_remote_upload(
         );
     }
 
+    let Some(courier) = state.courier.clone() else {
+        return json_msg(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "Batch upload queue (Kafka) is not configured",
+        );
+    };
+
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_nanos();
     let batch_id = format!("batch-{nanos}");
     let user_id = auth.user_id.to_string();
-    let mut enqueued = 0usize;
+    let playlist_id = req.playlist_id;
+    let category = req.category;
+    let visibility = req.visibility;
+    let is_short = req.is_short;
+    let is_adult = req.is_adult;
 
-    for item in req.items {
-        let title = if !item.title.trim().is_empty() {
-            item.title.trim().to_string()
-        } else {
-            item.movie_title.trim().to_string()
-        };
-        let video_url = if !item.video_url.trim().is_empty() {
-            item.video_url.trim().to_string()
-        } else {
-            item.download_link.trim().to_string()
-        };
-        if title.is_empty()
-            || video_url.is_empty()
-            || validate_public_video_url(&video_url).await.is_err()
-        {
-            continue;
-        }
+    // Validate URLs and publish to Kafka concurrently (bounded) so large batches return fast.
+    let results: Vec<bool> = stream::iter(req.items.into_iter().enumerate())
+        .map(|(idx, item)| {
+            let courier = courier.clone();
+            let batch_id = batch_id.clone();
+            let user_id = user_id.clone();
+            let playlist_id = playlist_id.clone();
+            let category = category.clone();
+            let visibility = visibility.clone();
+            async move {
+                let title = if !item.title.trim().is_empty() {
+                    item.title.trim().to_string()
+                } else {
+                    item.movie_title.trim().to_string()
+                };
+                let video_url = if !item.video_url.trim().is_empty() {
+                    item.video_url.trim().to_string()
+                } else {
+                    item.download_link.trim().to_string()
+                };
+                if title.is_empty()
+                    || video_url.is_empty()
+                    || validate_public_video_url(&video_url).await.is_err()
+                {
+                    return false;
+                }
 
-        let job_id = format!("{batch_id}-{enqueued}");
-        let event = BatchUploadJobEvent {
-            job_id: job_id.clone(),
-            user_id: user_id.clone(),
-            playlist_id: req.playlist_id.clone(),
-            title,
-            video_url,
-            category: req.category.clone(),
-            visibility: req.visibility.clone(),
-            is_short: req.is_short,
-            is_adult: req.is_adult,
-            timestamp: Utc::now(),
-        };
+                let job_id = format!("{batch_id}-{idx}");
+                let event = BatchUploadJobEvent {
+                    job_id: job_id.clone(),
+                    user_id,
+                    playlist_id,
+                    title,
+                    video_url,
+                    category,
+                    visibility,
+                    is_short,
+                    is_adult,
+                    timestamp: Utc::now(),
+                };
 
-        if let Some(courier) = &state.courier {
-            let _ = courier.publish(TOPIC_BATCH_UPLOAD_JOBS, &job_id, &event).await;
-        }
-        enqueued += 1;
-    }
+                courier
+                    .publish(TOPIC_BATCH_UPLOAD_JOBS, &job_id, &event)
+                    .await
+                    .is_ok()
+            }
+        })
+        .buffer_unordered(16)
+        .collect()
+        .await;
+
+    let enqueued = results.iter().filter(|&&ok| ok).count();
+    let skipped = results.len() - enqueued;
 
     (
         StatusCode::ACCEPTED,
@@ -585,6 +613,7 @@ pub async fn batch_remote_upload(
             "message": "Batch upload queued successfully",
             "batchId": batch_id,
             "enqueuedCount": enqueued,
+            "skippedCount": skipped,
         })),
     )
         .into_response()
