@@ -3,6 +3,7 @@
 mod bouncer;
 mod courier;
 mod doors;
+mod forager;
 mod heart;
 mod lantern;
 mod owls;
@@ -110,7 +111,10 @@ async fn main() {
     let courier_shutdown = courier.clone();
     let port = cfg.port;
     let state = AppState::new(pool, cache, opensearch, courier, cfg);
-    let worker_handles = owls::spawn_all(state.clone(), shutdown_rx);
+    let mut worker_handles = owls::spawn_all(state.clone(), shutdown_rx.clone());
+    if let Some(h) = forager::spawn(state.clone(), shutdown_rx) {
+        worker_handles.push(h);
+    }
     let app = doors::build_router(state)
         .layer(cors)
         .layer(CompressionLayer::new())

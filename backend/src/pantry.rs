@@ -20,6 +20,13 @@ pub struct Config {
     pub kafka_insecure: bool,
     pub upload_folder_id: String,
     pub freeimage_api_key: String,
+    pub mongo_uri: String,
+    pub mongo_collection: String,
+    pub mongo_sync_uploader_id: String,
+    pub mongo_sync_category: String,
+    pub mongo_sync_visibility: String,
+    pub mongo_sync_is_adult: bool,
+    pub mongo_sync_is_short: bool,
 }
 
 impl Config {
@@ -90,6 +97,36 @@ impl Config {
         let upload_folder_id = env::var("UPLOAD_FOLDER_ID").unwrap_or_default();
         let freeimage_api_key = env::var("FREEIMAGE_API_KEY").unwrap_or_default();
 
+        let mongo_uri = env::var("MONGO_URI").unwrap_or_default();
+        let mongo_collection = env::var("MONGO_COLLECTION")
+            .ok()
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty())
+            .unwrap_or_else(|| "links".to_string());
+        let mongo_sync_uploader_id = env::var("MONGO_SYNC_UPLOADER_ID").unwrap_or_default();
+        let mongo_sync_category = env::var("MONGO_SYNC_CATEGORY")
+            .ok()
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty())
+            .unwrap_or_else(|| "Other".to_string());
+        let mongo_sync_visibility = match env::var("MONGO_SYNC_VISIBILITY")
+            .ok()
+            .map(|v| v.trim().to_lowercase())
+            .as_deref()
+        {
+            Some("private") => "private".to_string(),
+            Some("unlisted") => "unlisted".to_string(),
+            _ => "public".to_string(),
+        };
+        let mongo_sync_is_adult = !matches!(
+            env::var("MONGO_SYNC_IS_ADULT").as_deref(),
+            Ok("false") | Ok("0")
+        );
+        let mongo_sync_is_short = matches!(
+            env::var("MONGO_SYNC_IS_SHORT").as_deref(),
+            Ok("true") | Ok("1")
+        );
+
         Self {
             database_url,
             valkey_url,
@@ -107,6 +144,13 @@ impl Config {
             kafka_insecure,
             upload_folder_id,
             freeimage_api_key,
+            mongo_uri,
+            mongo_collection,
+            mongo_sync_uploader_id,
+            mongo_sync_category,
+            mongo_sync_visibility,
+            mongo_sync_is_adult,
+            mongo_sync_is_short,
         }
     }
 }
