@@ -27,7 +27,6 @@ use crate::vault::invalidate_feed_cache;
 
 const SYNC_INTERVAL: Duration = Duration::from_secs(15 * 60);
 const STARTUP_DELAY: Duration = Duration::from_secs(10);
-const REMOTE_POLL_TIMEOUT: Duration = Duration::from_secs(600);
 
 #[derive(Debug, Clone, Deserialize)]
 struct ScrapedLink {
@@ -213,15 +212,16 @@ async fn run_sync_cycle(state: &AppState, shutdown: &mut watch::Receiver<bool>) 
             }
         };
 
+        info!("[Forager] Remote upload started: remote_id={remote_id}. Polling until finished or failed...");
         let link_id = tokio::select! {
             _ = shutdown.changed() => break,
-            res = poll_remote_upload(&remote_id, REMOTE_POLL_TIMEOUT) => res,
+            res = poll_remote_upload(&remote_id, None) => res,
         };
         let link_id = match link_id {
             Ok(id) => id,
             Err(err) => {
                 failed += 1;
-                warn!("[Forager] Remote upload poll failed: {err}");
+                warn!("[Forager] Remote upload failed: {err}");
                 continue;
             }
         };
@@ -248,6 +248,7 @@ async fn run_sync_cycle(state: &AppState, shutdown: &mut watch::Receiver<bool>) 
                 uploaded += 1;
                 invalidate_feed_cache(&state.cache).await;
                 let vid_str = vid.to_string();
+                info!("[Forager] Synced video id={vid_str} (remote_id={remote_id})");
 
                 if let Some(courier) = &state.courier {
                     let _ = courier

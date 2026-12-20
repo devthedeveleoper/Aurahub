@@ -92,18 +92,32 @@ pub async fn trigger_remote_upload(video_url: &str, folder_id: &str) -> Result<S
 }
 
 /// Polls Aura `/remote/status` until finished (returning the new Streamtape `linkid`) or error.
-pub async fn poll_remote_upload(remote_id: &str, max_wait: Duration) -> Result<String, String> {
+/// Pass `max_wait = None` to keep polling until upstream reports a definitive success or failure.
+pub async fn poll_remote_upload(
+    remote_id: &str,
+    max_wait: Option<Duration>,
+) -> Result<String, String> {
     if remote_id.trim().is_empty() {
         return Err("remote ID is required".to_string());
     }
-    let deadline = tokio::time::Instant::now() + max_wait;
-    let mut failed_attempts = 0;
+    let started = tokio::time::Instant::now();
+    let deadline = max_wait.map(|d| started + d);
+    let mut failed_attempts = 0u32;
+    let mut missing_attempts = 0u32;
+    let mut last_status = String::new();
+    let mut last_log = started;
 
     loop {
-        if tokio::time::Instant::now() >= deadline {
-            return Err("remote upload polling timed out".to_string());
+        if let Some(dl) = deadline
+            && tokio::time::Instant::now() >= dl
+        {
+            return Err(format!(
+                "remote upload {remote_id} polling timed out after {}s (last status: {})",
+                started.elapsed().as_secs(),
+                if last_status.is_empty() { "unknown" } else { &last_status }
+            ));
         }
-        tokio::time::sleep(Duration::from_secs(4)).await;
+        tokio::time::sleep(Duration::from_secs(5)).await;
 
         let body = match request_aura_api(Method::GET, "/remote/status", &[("id", remote_id)]).await
         {
@@ -113,35 +127,88 @@ pub async fn poll_remote_upload(remote_id: &str, max_wait: Duration) -> Result<S
             }
             Err(e) => {
                 failed_attempts += 1;
-                if failed_attempts > 6 {
-                    return Err(format!("lost connection to remote upload status: {e}"));
+                tracing::warn!(
+                    "[RemoteUpload] Status check failed for {remote_id} (attempt {failed_attempts}/12): {e}"
+                );
+                if failed_attempts >= 12 {
+                    return Err(format!(
+                        "lost connection to remote upload status for {remote_id} after {failed_attempts} attempts: {e}"
+                    ));
                 }
                 continue;
             }
         };
 
         let Ok(parsed) = serde_json::from_slice::<Value>(&body) else {
+            missing_attempts += 1;
+            if missing_attempts >= 10 {
+                return Err(format!(
+                    "invalid status JSON returned for remote job {remote_id} ({missing_attempts} consecutive times)"
+                ));
+            }
             continue;
         };
         let Some(entry) = parsed.get(remote_id) else {
+            missing_attempts += 1;
+            if missing_attempts >= 10 {
+                return Err(format!(
+                    "remote job {remote_id} is no longer reported by upstream status endpoint"
+                ));
+            }
             continue;
         };
-        match entry["status"].as_str().unwrap_or_default() {
+        missing_attempts = 0;
+
+        let status = entry["status"].as_str().unwrap_or("unknown");
+        let loaded = entry["bytes_loaded"].as_u64().unwrap_or(0);
+        let total = entry["bytes_total"].as_u64().unwrap_or(0);
+        let elapsed_secs = started.elapsed().as_secs();
+
+        match status {
             "finished" => {
-                return entry["linkid"]
+                let link_id = entry["linkid"]
                     .as_str()
                     .filter(|s| !s.is_empty())
                     .map(ToOwned::to_owned)
-                    .ok_or_else(|| "remote upload finished but linkid was empty".to_string());
+                    .ok_or_else(|| {
+                        format!("remote upload {remote_id} finished but linkid was empty")
+                    })?;
+                tracing::info!(
+                    "[RemoteUpload] {remote_id} finished -> linkid={link_id} ({elapsed_secs}s)"
+                );
+                return Ok(link_id);
             }
             "error" => {
                 let msg = entry["error_message"]
                     .as_str()
                     .filter(|s| !s.is_empty())
                     .unwrap_or("remote download failed on upstream server");
-                return Err(msg.to_string());
+                tracing::warn!(
+                    "[RemoteUpload] {remote_id} failed after {elapsed_secs}s: {msg}"
+                );
+                return Err(format!("remote upload {remote_id} failed: {msg}"));
             }
-            _ => {}
+            other => {
+                if other != last_status || last_log.elapsed() >= Duration::from_secs(30) {
+                    let progress = if total > 0 {
+                        let pct = (loaded as f64 / total as f64) * 100.0;
+                        format!(
+                            "{pct:.1}% ({:.1} / {:.1} MB)",
+                            loaded as f64 / 1_048_576.0,
+                            total as f64 / 1_048_576.0
+                        )
+                    } else if loaded > 0 {
+                        format!("{:.1} MB downloaded", loaded as f64 / 1_048_576.0)
+                    } else {
+                        "waiting".to_string()
+                    };
+                    tracing::info!(
+                        "[RemoteUpload] {remote_id} status={other} progress={progress} elapsed={elapsed_secs}s"
+                    );
+                    last_status = other.to_string();
+                    last_log = tokio::time::Instant::now();
+                }
+            }
         }
     }
 }

@@ -300,7 +300,7 @@ async fn process_batch_job(state: AppState, job: BatchUploadJobEvent) {
             return;
         }
     };
-    let link_id = match poll_remote_upload(&remote_id, Duration::from_secs(600)).await {
+    let link_id = match poll_remote_upload(&remote_id, Some(Duration::from_secs(600))).await {
         Ok(id) => id,
         Err(err) => {
             warn!("[BatchUploadWorker] Poll failed for {}: {err}", job.job_id);
@@ -433,7 +433,7 @@ pub async fn run_auto_refresh_cycle(
             }
         };
 
-        match poll_remote_upload(&remote_id, Duration::from_secs(600)).await {
+        match poll_remote_upload(&remote_id, Some(Duration::from_secs(600))).await {
             Ok(new_id) => {
                 let new_url = format!("https://streamtape.com/e/{new_id}/");
                 if sqlx::query(
