@@ -163,6 +163,7 @@ pub fn build_router(state: AppState) -> Router {
             post(treetop::trigger_refresh_cycle),
         )
         .route("/actions/flush-cache", post(treetop::flush_cache))
+        .route("/actions/wipe-all", post(treetop::wipe_all_data))
         .route(
             "/kill-switches",
             get(treetop::get_kill_switches).post(treetop::toggle_kill_switch),

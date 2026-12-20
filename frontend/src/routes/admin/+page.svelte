@@ -317,6 +317,38 @@
 		}
 	}
 
+	let wipeConfirmText = $state('');
+	let wipeKeepAdmins = $state(true);
+	let isWipingAll = $state(false);
+	let wipeReport = $state<any>(null);
+
+	async function wipeAllData() {
+		if (wipeConfirmText.trim() !== 'WIPE_ALL_DATA') return;
+		isWipingAll = true;
+		wipeReport = null;
+		try {
+			const res = await fetchApi('/admin/actions/wipe-all', {
+				method: 'POST',
+				body: JSON.stringify({
+					confirm: 'WIPE_ALL_DATA',
+					keepAdmins: wipeKeepAdmins
+				})
+			});
+			wipeReport = res;
+			wipeConfirmText = '';
+			showToast(res.message || 'All data wiped cleanly.');
+			queryClient.invalidateQueries({ queryKey: ['admin'] });
+			if (!wipeKeepAdmins) {
+				userState.user = null;
+				setTimeout(() => goto('/'), 1200);
+			}
+		} catch (err: any) {
+			showToast(err.message || 'Failed to wipe platform data', 'error');
+		} finally {
+			isWipingAll = false;
+		}
+	}
+
 	function formatNumber(num: number | undefined): string {
 		if (num === undefined || num === null) return '0';
 		return new Intl.NumberFormat().format(num);
@@ -1348,6 +1380,79 @@
 							</span>
 						</div>
 					</div>
+				</div>
+			</div>
+
+			<!-- Danger Zone: Wipe All Data -->
+			<div class="mt-6 rounded-3xl border border-destructive/40 bg-destructive/5 p-6 shadow-xl">
+				<div class="mb-4 flex items-start justify-between gap-4">
+					<div class="space-y-1">
+						<div class="flex items-center gap-2 text-destructive">
+							<AlertOctagon class="h-5 w-5" />
+							<h3 class="text-base font-bold">Danger Zone — Erase All Service Data</h3>
+						</div>
+						<p class="text-xs text-muted-foreground">
+							Clears records from Kafka, PostgreSQL, OpenSearch, and Valkey in place. Schemas, index mappings, and Kafka topics are preserved. External Streamtape / FreeImage files are untouched.
+						</p>
+					</div>
+				</div>
+
+				<div class="space-y-4">
+					<label class="flex items-center gap-2.5 text-xs font-medium text-foreground">
+						<input
+							type="checkbox"
+							bind:checked={wipeKeepAdmins}
+							class="h-4 w-4 rounded border-border accent-primary"
+						/>
+						Keep administrator accounts (recommended so you stay signed in)
+					</label>
+
+					<div class="flex flex-col gap-3 sm:flex-row sm:items-center">
+						<Input
+							type="text"
+							placeholder="Type WIPE_ALL_DATA to confirm"
+							bind:value={wipeConfirmText}
+							disabled={isWipingAll}
+							class="max-w-xs rounded-xl border-destructive/40 bg-background font-mono text-xs"
+						/>
+						<Button
+							variant="destructive"
+							onclick={wipeAllData}
+							disabled={isWipingAll || wipeConfirmText.trim() !== 'WIPE_ALL_DATA'}
+							class="rounded-xl text-xs font-bold"
+						>
+							{#if isWipingAll}
+								<Loader2 class="mr-1.5 h-3.5 w-3.5 animate-spin" />
+								Wiping...
+							{:else}
+								<Trash2 class="mr-1.5 h-3.5 w-3.5" />
+								Erase All Data
+							{/if}
+						</Button>
+					</div>
+
+					{#if wipeReport?.services}
+						<div class="grid grid-cols-2 gap-2 pt-2 sm:grid-cols-4">
+							{#each Object.entries(wipeReport.services) as [name, info]}
+								{@const svc = info as { status: string; partitionsCleared?: number; docsDeleted?: number; error?: string }}
+								<div class="rounded-xl border border-border/60 bg-background/70 p-3 text-xs">
+									<div class="flex items-center justify-between">
+										<span class="font-bold capitalize">{name}</span>
+										<span class="font-semibold {svc.status === 'ok' ? 'text-emerald-400' : svc.status === 'error' ? 'text-destructive' : 'text-muted-foreground'}">
+											{svc.status}
+										</span>
+									</div>
+									{#if svc.partitionsCleared !== undefined}
+										<p class="mt-1 text-[11px] text-muted-foreground">{svc.partitionsCleared} partition(s)</p>
+									{:else if svc.docsDeleted !== undefined}
+										<p class="mt-1 text-[11px] text-muted-foreground">{svc.docsDeleted} doc(s) deleted</p>
+									{:else if svc.error}
+										<p class="mt-1 truncate text-[11px] text-destructive" title={svc.error}>{svc.error}</p>
+									{/if}
+								</div>
+							{/each}
+						</div>
+					{/if}
 				</div>
 			</div>
 		{/if}

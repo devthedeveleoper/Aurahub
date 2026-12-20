@@ -5,6 +5,10 @@ use std::time::Duration;
 
 use chrono::{DateTime, Utc};
 use krafka::Kafka;
+use krafka::admin::{
+    DeleteRecordsOptions, DescribeTopicsOptions, ListOffsetsOptions, ListTopicsOptions,
+    OffsetSpec, TopicPartition,
+};
 use krafka::auth::{AuthConfig, TlsConfig};
 use krafka::producer::{Producer, Record};
 use serde::{Deserialize, Serialize};
@@ -133,6 +137,90 @@ impl Courier {
                 warn!("[Kafka] Failed to publish to {topic}: {e}");
                 e.to_string()
             })
+    }
+
+    /// Deletes records up to the latest offset on every non-internal topic, keeping topics intact.
+    pub async fn wipe_all_records(&self) -> Result<usize, String> {
+        let admin = self.kafka.admin();
+        let topics: Vec<String> = admin
+            .list_topics(ListTopicsOptions::default())
+            .await
+            .map_err(|e| e.to_string())?
+            .into_iter()
+            .filter(|t| !t.starts_with('_'))
+            .collect();
+        if topics.is_empty() {
+            return Ok(0);
+        }
+
+        let descriptions = admin
+            .describe_topics(&topics, DescribeTopicsOptions::default())
+            .await
+            .map_err(|e| e.to_string())?;
+
+        let mut partitions = Vec::new();
+        for (name, res) in descriptions {
+            if let Ok(desc) = res {
+                for p in desc.partitions {
+                    partitions.push(TopicPartition::new(name.clone(), p.partition));
+                }
+            }
+        }
+        if partitions.is_empty() {
+            return Ok(0);
+        }
+
+        let earliest = admin
+            .list_offsets(
+                partitions.iter().cloned().map(|tp| (tp, OffsetSpec::Earliest)),
+                ListOffsetsOptions::default(),
+            )
+            .await
+            .map_err(|e| e.to_string())?;
+        let latest = admin
+            .list_offsets(
+                partitions.iter().cloned().map(|tp| (tp, OffsetSpec::Latest)),
+                ListOffsetsOptions::default(),
+            )
+            .await
+            .map_err(|e| e.to_string())?;
+
+        let mut to_delete = Vec::new();
+        for tp in partitions {
+            let first = earliest
+                .get(&tp)
+                .and_then(|r| r.as_ref().ok())
+                .map(|o| o.offset)
+                .unwrap_or(0);
+            let last = latest
+                .get(&tp)
+                .and_then(|r| r.as_ref().ok())
+                .map(|o| o.offset)
+                .unwrap_or(0);
+            if last > first {
+                to_delete.push((tp, last));
+            }
+        }
+        if to_delete.is_empty() {
+            return Ok(0);
+        }
+
+        let results = admin
+            .delete_records(to_delete, DeleteRecordsOptions::default())
+            .await
+            .map_err(|e| e.to_string())?;
+
+        let mut cleared = 0usize;
+        for (tp, res) in results {
+            match res {
+                Ok(_) => cleared += 1,
+                Err(err) => warn!(
+                    "[Kafka] delete_records failed for {} p{}: {err}",
+                    tp.topic, tp.partition
+                ),
+            }
+        }
+        Ok(cleared)
     }
 
     pub async fn close(&self) {

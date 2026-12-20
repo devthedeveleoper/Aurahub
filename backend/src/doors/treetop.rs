@@ -819,3 +819,150 @@ pub async fn toggle_kill_switch(
     }))
     .into_response()
 }
+
+#[derive(Debug, Deserialize)]
+pub struct WipeAllRequest {
+    #[serde(default)]
+    pub confirm: String,
+    #[serde(rename = "keepAdmins", default = "default_true")]
+    pub keep_admins: bool,
+}
+
+fn default_true() -> bool {
+    true
+}
+
+/// `POST /api/admin/actions/wipe-all` — erases data from Kafka, PostgreSQL, OpenSearch, and Valkey.
+/// Schemas, index mappings, and Kafka topics stay intact. Requires `{"confirm": "WIPE_ALL_DATA"}`.
+pub async fn wipe_all_data(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    payload: Result<Json<WipeAllRequest>, JsonRejection>,
+) -> Response {
+    if let Err(resp) = require_admin(&state, &auth).await {
+        return resp;
+    }
+    let Ok(Json(req)) = payload else {
+        return json_msg(StatusCode::BAD_REQUEST, "Invalid request body");
+    };
+    if req.confirm.trim() != "WIPE_ALL_DATA" {
+        return json_msg(
+            StatusCode::BAD_REQUEST,
+            "Confirmation phrase must be exactly WIPE_ALL_DATA",
+        );
+    }
+
+    tracing::warn!(
+        "[Admin] WIPE_ALL_DATA triggered by admin {} (keepAdmins={})",
+        auth.user_id,
+        req.keep_admins
+    );
+
+    // 1. Kafka first so workers do not replay stale events into freshly wiped stores.
+    let kafka_report = match &state.courier {
+        Some(courier) => match courier.wipe_all_records().await {
+            Ok(cleared) => json!({ "status": "ok", "partitionsCleared": cleared }),
+            Err(err) => json!({ "status": "error", "error": err }),
+        },
+        None => json!({ "status": "disabled" }),
+    };
+
+    // 2. PostgreSQL (single transaction; keeps schema and resets kill switches to false).
+    let postgres_report = match &state.db {
+        Some(db) => {
+            let result: Result<(), sqlx::Error> = async {
+                let mut tx = db.begin().await?;
+                sqlx::query(
+                    "TRUNCATE TABLE comments, notifications, playlist_videos, playlists, subscriptions, user_activities, videos, watch_history, watch_later RESTART IDENTITY CASCADE",
+                )
+                .execute(&mut *tx)
+                .await?;
+
+                if req.keep_admins {
+                    sqlx::query("DELETE FROM users WHERE COALESCE(is_admin, false) = false")
+                        .execute(&mut *tx)
+                        .await?;
+                } else {
+                    sqlx::query("TRUNCATE TABLE users RESTART IDENTITY CASCADE")
+                        .execute(&mut *tx)
+                        .await?;
+                }
+
+                sqlx::query(
+                    "INSERT INTO system_settings (key, value, updated_at, updated_by) VALUES
+                        ('maintenance_mode', 'false', CURRENT_TIMESTAMP, NULL),
+                        ('freeze_uploads', 'false', CURRENT_TIMESTAMP, NULL),
+                        ('freeze_registration', 'false', CURRENT_TIMESTAMP, NULL),
+                        ('freeze_comments', 'false', CURRENT_TIMESTAMP, NULL),
+                        ('freeze_streaming', 'false', CURRENT_TIMESTAMP, NULL)
+                     ON CONFLICT (key) DO UPDATE SET
+                        value = 'false',
+                        updated_at = CURRENT_TIMESTAMP,
+                        updated_by = NULL",
+                )
+                .execute(&mut *tx)
+                .await?;
+
+                tx.commit().await?;
+                Ok(())
+            }
+            .await;
+
+            match result {
+                Ok(()) => json!({ "status": "ok", "keepAdmins": req.keep_admins }),
+                Err(err) => json!({ "status": "error", "error": err.to_string() }),
+            }
+        }
+        None => json!({ "status": "disabled" }),
+    };
+
+    // 3. OpenSearch (keeps index settings and edge-ngram mappings).
+    let opensearch_report = match &state.opensearch {
+        Some(os) => match os.wipe_all_docs().await {
+            Ok(deleted) => json!({ "status": "ok", "docsDeleted": deleted }),
+            Err(err) => json!({ "status": "error", "error": err }),
+        },
+        None => json!({ "status": "disabled" }),
+    };
+
+    // 4. Valkey.
+    let valkey_report = match &state.cache {
+        Some(cache) => {
+            let mut conn = cache.clone();
+            match redis::cmd("FLUSHALL").query_async::<String>(&mut conn).await {
+                Ok(_) => json!({ "status": "ok" }),
+                Err(err) => json!({ "status": "error", "error": err.to_string() }),
+            }
+        }
+        None => json!({ "status": "disabled" }),
+    };
+
+    let has_error = [&kafka_report, &postgres_report, &opensearch_report, &valkey_report]
+        .iter()
+        .any(|r| r["status"] == "error");
+
+    let status = if has_error {
+        StatusCode::MULTI_STATUS
+    } else {
+        StatusCode::OK
+    };
+
+    (
+        status,
+        Json(json!({
+            "message": if has_error {
+                "Wipe completed with partial errors."
+            } else {
+                "All data wiped cleanly across all services."
+            },
+            "keepAdmins": req.keep_admins,
+            "services": {
+                "kafka": kafka_report,
+                "postgres": postgres_report,
+                "opensearch": opensearch_report,
+                "valkey": valkey_report,
+            }
+        })),
+    )
+        .into_response()
+}

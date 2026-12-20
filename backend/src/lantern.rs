@@ -263,6 +263,27 @@ impl Lantern {
         }
     }
 
+    /// Removes all documents from `aurahub_videos` while preserving index settings and mappings.
+    pub async fn wipe_all_docs(&self) -> Result<i64, String> {
+        let url = format!(
+            "{}/{INDEX_VIDEOS}/_delete_by_query?refresh=true&conflicts=proceed",
+            self.base_url
+        );
+        let resp = self
+            .auth(self.client.post(url))
+            .json(&json!({ "query": { "match_all": {} } }))
+            .send()
+            .await
+            .map_err(|e| e.to_string())?;
+        if !resp.status().is_success() {
+            let status = resp.status();
+            let text = resp.text().await.unwrap_or_default();
+            return Err(format!("HTTP {status}: {text}"));
+        }
+        let body: serde_json::Value = resp.json().await.map_err(|e| e.to_string())?;
+        Ok(body["deleted"].as_i64().unwrap_or(0))
+    }
+
     pub async fn search_videos(
         &self,
         q: &str,
