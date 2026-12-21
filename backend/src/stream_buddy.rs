@@ -25,6 +25,14 @@ pub fn upload_client() -> Client {
         .expect("reqwest upload client")
 }
 
+/// Returns `true` when an upstream Aura/Streamtape error indicates a rate limit (403/429).
+pub fn is_rate_limit_error(err: &str) -> bool {
+    let lower = err.to_lowercase();
+    lower.contains("rate limit")
+        || lower.contains("too many requests")
+        || lower.contains("status 429")
+}
+
 /// Calls the upstream Aura Cloudflare Worker (`method` + `path` + optional query pairs).
 pub async fn request_aura_api(
     method: Method,
@@ -104,6 +112,7 @@ pub async fn poll_remote_upload(
     let deadline = max_wait.map(|d| started + d);
     let mut failed_attempts = 0u32;
     let mut missing_attempts = 0u32;
+    let mut rate_limit_backoff = Duration::from_secs(30);
     let mut last_status = String::new();
     let mut last_log = started;
 
@@ -123,9 +132,19 @@ pub async fn poll_remote_upload(
         {
             Ok(b) => {
                 failed_attempts = 0;
+                rate_limit_backoff = Duration::from_secs(30);
                 b
             }
             Err(e) => {
+                if is_rate_limit_error(&e) {
+                    let wait_secs = rate_limit_backoff.as_secs();
+                    tracing::warn!(
+                        "[RemoteUpload] Rate limit hit while polling {remote_id}; backing off {wait_secs}s"
+                    );
+                    tokio::time::sleep(rate_limit_backoff).await;
+                    rate_limit_backoff = (rate_limit_backoff * 2).min(Duration::from_secs(120));
+                    continue;
+                }
                 failed_attempts += 1;
                 tracing::warn!(
                     "[RemoteUpload] Status check failed for {remote_id} (attempt {failed_attempts}/12): {e}"
@@ -473,6 +492,15 @@ pub async fn validate_public_video_url(raw_url: &str) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn detects_streamtape_rate_limit_errors() {
+        assert!(is_rate_limit_error(
+            "upstream upload service returned error (status 403 Forbidden): Rate Limit exceeded"
+        ));
+        assert!(is_rate_limit_error("status 429 Too Many Requests"));
+        assert!(!is_rate_limit_error("upstream error (status 502 Bad Gateway)"));
+    }
 
     #[test]
     fn evaluates_robotlink_expression() {

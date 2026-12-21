@@ -22,11 +22,15 @@ use uuid::Uuid;
 use crate::courier::{TOPIC_VIDEO_LIFECYCLE, VideoLifecycleEvent};
 use crate::heart::AppState;
 use crate::lantern::VideoDocument;
-use crate::stream_buddy::{poll_remote_upload, trigger_remote_upload, validate_public_video_url};
+use crate::stream_buddy::{
+    is_rate_limit_error, poll_remote_upload, trigger_remote_upload, validate_public_video_url,
+};
 use crate::vault::invalidate_feed_cache;
 
 const SYNC_INTERVAL: Duration = Duration::from_secs(15 * 60);
 const STARTUP_DELAY: Duration = Duration::from_secs(10);
+const INTER_UPLOAD_COOLDOWN: Duration = Duration::from_secs(10);
+const RATE_LIMIT_MAX_RETRIES: u32 = 4;
 
 #[derive(Debug, Clone, Deserialize)]
 struct ScrapedLink {
@@ -198,18 +202,43 @@ async fn run_sync_cycle(state: &AppState, shutdown: &mut watch::Receiver<bool>) 
             continue;
         }
 
-        let remote_id = match trigger_remote_upload(
-            &item.download_link,
-            &state.config.upload_folder_id,
-        )
-        .await
-        {
-            Ok(id) => id,
-            Err(err) => {
-                failed += 1;
-                warn!("[Forager] Remote upload trigger failed: {err}");
-                continue;
+        let mut rate_limit_retries = 0u32;
+        let mut rate_limit_backoff = Duration::from_secs(60);
+        let mut paused_for_rate_limit = false;
+        let remote_id = loop {
+            match trigger_remote_upload(&item.download_link, &state.config.upload_folder_id).await {
+                Ok(id) => break Some(id),
+                Err(err) if is_rate_limit_error(&err) => {
+                    rate_limit_retries += 1;
+                    if rate_limit_retries > RATE_LIMIT_MAX_RETRIES {
+                        warn!(
+                            "[Forager] Streamtape rate limit persists after {RATE_LIMIT_MAX_RETRIES} retries; pausing this cycle until next 15m run."
+                        );
+                        paused_for_rate_limit = true;
+                        break None;
+                    }
+                    warn!(
+                        "[Forager] Streamtape rate limit hit; backing off {}s before retry ({rate_limit_retries}/{RATE_LIMIT_MAX_RETRIES}).",
+                        rate_limit_backoff.as_secs()
+                    );
+                    tokio::select! {
+                        _ = shutdown.changed() => return Ok(()),
+                        _ = tokio::time::sleep(rate_limit_backoff) => {}
+                    }
+                    rate_limit_backoff = (rate_limit_backoff * 2).min(Duration::from_secs(300));
+                }
+                Err(err) => {
+                    failed += 1;
+                    warn!("[Forager] Remote upload trigger failed: {err}");
+                    break None;
+                }
             }
+        };
+        if paused_for_rate_limit {
+            break;
+        }
+        let Some(remote_id) = remote_id else {
+            continue;
         };
 
         info!("[Forager] Remote upload started: remote_id={remote_id}. Polling until finished or failed...");
@@ -295,6 +324,12 @@ async fn run_sync_cycle(state: &AppState, shutdown: &mut watch::Receiver<bool>) 
                 failed += 1;
                 warn!("[Forager] Failed to save synced video record: {err}");
             }
+        }
+
+        // Gentle pacing pause between uploads to avoid tripping Streamtape rate limits.
+        tokio::select! {
+            _ = shutdown.changed() => break,
+            _ = tokio::time::sleep(INTER_UPLOAD_COOLDOWN) => {}
         }
     }
 
