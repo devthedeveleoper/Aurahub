@@ -1,18 +1,23 @@
-//! Forager — read-only MongoDB scraper sync worker.
+//! Forager — MongoDB scraper sync worker.
 //!
-//! Checks the configured MongoDB collection (`links` by default) once every 15 minutes
-//! strictly using read-only `find` queries (only `title` and `download_link`).
-//! Uploads unsynced links one by one via Streamtape remote upload, deduplicating by
-//! case-insensitive trimmed `title` even when `download_link` differs.
+//! Keeps the source scraper collection (`links` by default) strictly read-only.
+//! Maintains a separate sync tracking collection (`synced_titles` by default) that is
+//! reconciled against PostgreSQL every 15 minutes:
+//! - Missing or drifted platform videos are inserted/updated in `synced_titles`.
+//! - Entries in `synced_titles` no longer in PostgreSQL are removed so they can be
+//!   re-uploaded if still present in `links`.
+//! Unsynced links (deduplicated strictly by case-insensitive trimmed `title`, even when
+//! `download_link` differs) are uploaded one by one via Streamtape remote upload and
+//! recorded in `synced_titles` once saved to PostgreSQL.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
 use chrono::{DateTime, Utc};
 use futures_util::TryStreamExt;
-use mongodb::Client;
-use mongodb::bson::doc;
-use mongodb::options::ClientOptions;
+use mongodb::bson::{DateTime as BsonDateTime, Document, doc};
+use mongodb::options::{ClientOptions, IndexOptions};
+use mongodb::{Client, Collection, IndexModel};
 use serde::Deserialize;
 use tokio::sync::watch;
 use tokio::task::JoinHandle;
@@ -31,6 +36,7 @@ const SYNC_INTERVAL: Duration = Duration::from_secs(15 * 60);
 const STARTUP_DELAY: Duration = Duration::from_secs(10);
 const INTER_UPLOAD_COOLDOWN: Duration = Duration::from_secs(10);
 const RATE_LIMIT_MAX_RETRIES: u32 = 4;
+const MONGO_BATCH_SIZE: usize = 1000;
 
 #[derive(Debug, Clone, Deserialize)]
 struct ScrapedLink {
@@ -40,17 +46,99 @@ struct ScrapedLink {
     download_link: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct PlatformVideo {
+    normalized_title: String,
+    video_id: String,
+    file_id: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct SyncedTitleRecord {
+    #[serde(default)]
+    normalized_title: String,
+    #[serde(default)]
+    video_id: String,
+    #[serde(default)]
+    file_id: String,
+}
+
+#[derive(Debug, Default)]
+struct ReconcilePlan {
+    to_insert: Vec<PlatformVideo>,
+    to_update: Vec<PlatformVideo>,
+    to_delete: Vec<String>,
+    existing_titles: HashSet<String>,
+}
+
 fn normalize_title(title: &str) -> String {
     title.trim().to_lowercase()
 }
 
-/// Filters scraped links down to unique, non-empty titles not already present in `existing_titles`.
+/// Computes the exact diff needed to make `synced_titles` match PostgreSQL `videos`.
+/// If multiple PG rows share the same normalized title, the first row (oldest) wins.
+fn plan_reconciliation(
+    pg_rows: &[(Uuid, String, String)],
+    mongo_synced: &[SyncedTitleRecord],
+) -> ReconcilePlan {
+    let mut pg_by_title: HashMap<String, PlatformVideo> = HashMap::new();
+    for (id, title, file_id) in pg_rows {
+        let norm = normalize_title(title);
+        if norm.is_empty() {
+            continue;
+        }
+        pg_by_title.entry(norm.clone()).or_insert(PlatformVideo {
+            normalized_title: norm,
+            video_id: id.to_string(),
+            file_id: file_id.clone(),
+        });
+    }
+
+    let mut mongo_by_title: HashMap<String, &SyncedTitleRecord> = HashMap::new();
+    let mut to_delete = Vec::new();
+    for rec in mongo_synced {
+        let norm = normalize_title(&rec.normalized_title);
+        if norm.is_empty() {
+            continue;
+        }
+        if !pg_by_title.contains_key(&norm) {
+            to_delete.push(rec.normalized_title.clone());
+        } else {
+            mongo_by_title.insert(norm, rec);
+        }
+    }
+
+    let mut to_insert = Vec::new();
+    let mut to_update = Vec::new();
+    for (norm, pg) in &pg_by_title {
+        match mongo_by_title.get(norm) {
+            None => to_insert.push(pg.clone()),
+            Some(existing) => {
+                if existing.video_id != pg.video_id || existing.file_id != pg.file_id {
+                    to_update.push(pg.clone());
+                }
+            }
+        }
+    }
+
+    let existing_titles = pg_by_title.into_keys().collect();
+    ReconcilePlan {
+        to_insert,
+        to_update,
+        to_delete,
+        existing_titles,
+    }
+}
+
+/// Filters scraped links against existing normalized titles and deduplicates within the batch.
+/// Uniqueness is strictly determined by `normalize_title`, even when `download_link` differs.
 fn select_unsynced_links(
     scraped: Vec<ScrapedLink>,
     existing_titles: &HashSet<String>,
 ) -> Vec<ScrapedLink> {
     let mut seen = existing_titles.clone();
     let mut pending = Vec::new();
+
     for item in scraped {
         let title = item.title.trim();
         let link = item.download_link.trim();
@@ -68,7 +156,107 @@ fn select_unsynced_links(
     pending
 }
 
-/// Spawns the 15-minute read-only MongoDB sync task if `MONGO_URI` is configured.
+async fn ensure_sync_index(sync_col: &Collection<Document>) {
+    let index = IndexModel::builder()
+        .keys(doc! { "normalized_title": 1 })
+        .options(IndexOptions::builder().unique(true).build())
+        .build();
+    if let Err(err) = sync_col.create_index(index).await {
+        warn!("[Forager] Failed to ensure unique index on sync collection: {err}");
+    }
+}
+
+async fn upsert_synced_title(
+    sync_col: &Collection<Document>,
+    normalized_title: &str,
+    video_id: &str,
+    file_id: &str,
+) -> bool {
+    match sync_col
+        .update_one(
+            doc! { "normalized_title": normalized_title },
+            doc! {
+                "$set": {
+                    "normalized_title": normalized_title,
+                    "video_id": video_id,
+                    "file_id": file_id,
+                    "synced_at": BsonDateTime::now(),
+                }
+            },
+        )
+        .upsert(true)
+        .await
+    {
+        Ok(_) => true,
+        Err(err) => {
+            warn!("[Forager] Failed to upsert sync tracking record: {err}");
+            false
+        }
+    }
+}
+
+async fn reconcile_sync_collection(
+    sync_col: &Collection<Document>,
+    pg_rows: &[(Uuid, String, String)],
+) -> Result<(HashSet<String>, usize, usize, usize), String> {
+    ensure_sync_index(sync_col).await;
+
+    let mut cursor = sync_col
+        .clone_with_type::<SyncedTitleRecord>()
+        .find(doc! {})
+        .projection(doc! { "_id": 0, "normalized_title": 1, "video_id": 1, "file_id": 1 })
+        .await
+        .map_err(|e| format!("Sync collection read failed: {e}"))?;
+
+    let mut existing_records = Vec::new();
+    while let Some(rec) = cursor.try_next().await.map_err(|e| e.to_string())? {
+        existing_records.push(rec);
+    }
+
+    let plan = plan_reconciliation(pg_rows, &existing_records);
+
+    let mut deleted = 0usize;
+    for chunk in plan.to_delete.chunks(MONGO_BATCH_SIZE) {
+        match sync_col
+            .delete_many(doc! { "normalized_title": { "$in": chunk } })
+            .await
+        {
+            Ok(res) => deleted += res.deleted_count as usize,
+            Err(err) => warn!("[Forager] Failed to prune stale sync tracking doc(s): {err}"),
+        }
+    }
+
+    let mut inserted = 0usize;
+    for chunk in plan.to_insert.chunks(MONGO_BATCH_SIZE) {
+        let now = BsonDateTime::now();
+        let docs: Vec<Document> = chunk
+            .iter()
+            .map(|p| {
+                doc! {
+                    "normalized_title": &p.normalized_title,
+                    "video_id": &p.video_id,
+                    "file_id": &p.file_id,
+                    "synced_at": now,
+                }
+            })
+            .collect();
+        match sync_col.insert_many(docs).ordered(false).await {
+            Ok(res) => inserted += res.inserted_ids.len(),
+            Err(err) => warn!("[Forager] Partial error backfilling sync tracking doc(s): {err}"),
+        }
+    }
+
+    let mut updated = 0usize;
+    for p in &plan.to_update {
+        if upsert_synced_title(sync_col, &p.normalized_title, &p.video_id, &p.file_id).await {
+            updated += 1;
+        }
+    }
+
+    Ok((plan.existing_titles, inserted, updated, deleted))
+}
+
+/// Spawns the 15-minute MongoDB sync task if `MONGO_URI` is configured.
 pub fn spawn(state: AppState, mut shutdown: watch::Receiver<bool>) -> Option<JoinHandle<()>> {
     if state.config.mongo_uri.trim().is_empty() {
         info!("[Forager] MONGO_URI not set. MongoDB scraper sync disabled.");
@@ -77,8 +265,8 @@ pub fn spawn(state: AppState, mut shutdown: watch::Receiver<bool>) -> Option<Joi
 
     Some(tokio::spawn(async move {
         info!(
-            "[Forager] Read-only MongoDB sync enabled (collection: '{}', interval: 15m).",
-            state.config.mongo_collection
+            "[Forager] MongoDB sync enabled (source: '{}' [read-only], tracking: '{}', interval: 15m).",
+            state.config.mongo_collection, state.config.mongo_sync_collection
         );
 
         // Short startup delay so HTTP listener binds cleanly before the first pass.
@@ -125,7 +313,10 @@ async fn resolve_uploader_id(state: &AppState) -> Result<Uuid, String> {
     })
 }
 
-async fn run_sync_cycle(state: &AppState, shutdown: &mut watch::Receiver<bool>) -> Result<(), String> {
+async fn run_sync_cycle(
+    state: &AppState,
+    shutdown: &mut watch::Receiver<bool>,
+) -> Result<(), String> {
     let Some(db) = &state.db else {
         return Err("Database unavailable".to_string());
     };
@@ -139,14 +330,30 @@ async fn run_sync_cycle(state: &AppState, shutdown: &mut watch::Receiver<bool>) 
         .clone()
         .ok_or_else(|| "MONGO_URI must include a database name".to_string())?;
     let client = Client::with_options(options).map_err(|e| e.to_string())?;
+    let mongo_db = client.database(&db_name);
 
-    // Strictly read-only query: only fetches `title` and `download_link`.
-    let collection = client
-        .database(&db_name)
-        .collection::<ScrapedLink>(&state.config.mongo_collection);
-    let mut cursor = collection
+    // 1. Reconcile PostgreSQL videos -> dedicated MongoDB sync tracking collection.
+    let pg_rows: Vec<(Uuid, String, String)> =
+        sqlx::query_as("SELECT id, title, file_id FROM videos ORDER BY created_at ASC")
+            .fetch_all(db)
+            .await
+            .map_err(|e| e.to_string())?;
+
+    let sync_col = mongo_db.collection::<Document>(&state.config.mongo_sync_collection);
+    let (existing_titles, reconciled_inserted, reconciled_updated, reconciled_deleted) =
+        reconcile_sync_collection(&sync_col, &pg_rows).await?;
+
+    info!(
+        "[Forager] Reconciled '{}': platform_unique={}, inserted={reconciled_inserted}, updated={reconciled_updated}, removed_deleted={reconciled_deleted}.",
+        state.config.mongo_sync_collection,
+        existing_titles.len()
+    );
+
+    // 2. Read scraper source collection (strictly read-only, project only title & download_link).
+    let links_col = mongo_db.collection::<ScrapedLink>(&state.config.mongo_collection);
+    let mut cursor = links_col
         .find(doc! {})
-        .projection(doc! { "title": 1, "download_link": 1, "_id": 0 })
+        .projection(doc! { "_id": 0, "title": 1, "download_link": 1 })
         .await
         .map_err(|e| format!("MongoDB read failed: {e}"))?;
 
@@ -155,17 +362,11 @@ async fn run_sync_cycle(state: &AppState, shutdown: &mut watch::Receiver<bool>) 
         scraped.push(item);
     }
 
-    let existing_rows: Vec<String> =
-        sqlx::query_scalar("SELECT LOWER(TRIM(title)) FROM videos")
-            .fetch_all(db)
-            .await
-            .map_err(|e| e.to_string())?;
-    let existing_titles: HashSet<String> = existing_rows.into_iter().collect();
-
     let total_scraped = scraped.len();
     let pending = select_unsynced_links(scraped, &existing_titles);
+
     info!(
-        "[Forager] Scanned {total_scraped} document(s); {} new unique title(s) to upload.",
+        "[Forager] Scanned {total_scraped} scraped link(s) (read-only); {} new unique title(s) to upload.",
         pending.len()
     );
 
@@ -177,7 +378,7 @@ async fn run_sync_cycle(state: &AppState, shutdown: &mut watch::Receiver<bool>) 
     let mut skipped = 0usize;
     let mut failed = 0usize;
 
-    // Upload strictly one video at a time.
+    // 3. Upload strictly one video at a time.
     for item in pending {
         if *shutdown.borrow() {
             break;
@@ -185,14 +386,15 @@ async fn run_sync_cycle(state: &AppState, shutdown: &mut watch::Receiver<bool>) 
 
         // Re-check Postgres right before uploading in case the title was added mid-cycle.
         let norm = normalize_title(&item.title);
-        let exists_now: bool = sqlx::query_scalar(
-            "SELECT EXISTS(SELECT 1 FROM videos WHERE LOWER(TRIM(title)) = $1)",
+        let existing_pg: Option<(Uuid, String)> = sqlx::query_as(
+            "SELECT id, file_id FROM videos WHERE LOWER(TRIM(title)) = $1 ORDER BY created_at ASC LIMIT 1",
         )
         .bind(&norm)
-        .fetch_one(db)
+        .fetch_optional(db)
         .await
-        .unwrap_or(false);
-        if exists_now {
+        .unwrap_or(None);
+        if let Some((vid, fid)) = existing_pg {
+            upsert_synced_title(&sync_col, &norm, &vid.to_string(), &fid).await;
             skipped += 1;
             continue;
         }
@@ -241,7 +443,9 @@ async fn run_sync_cycle(state: &AppState, shutdown: &mut watch::Receiver<bool>) 
             continue;
         };
 
-        info!("[Forager] Remote upload started: remote_id={remote_id}. Polling until finished or failed...");
+        info!(
+            "[Forager] Remote upload started: remote_id={remote_id}. Polling until finished or failed..."
+        );
         let link_id = tokio::select! {
             _ = shutdown.changed() => break,
             res = poll_remote_upload(&remote_id, None) => res,
@@ -275,8 +479,9 @@ async fn run_sync_cycle(state: &AppState, shutdown: &mut watch::Receiver<bool>) 
         match saved {
             Ok((vid, created_at)) => {
                 uploaded += 1;
-                invalidate_feed_cache(&state.cache).await;
                 let vid_str = vid.to_string();
+                upsert_synced_title(&sync_col, &norm, &vid_str, &link_id).await;
+                invalidate_feed_cache(&state.cache).await;
                 info!("[Forager] Synced video id={vid_str} (remote_id={remote_id})");
 
                 if let Some(courier) = &state.courier {
@@ -342,7 +547,66 @@ mod tests {
     use super::*;
 
     #[test]
-    fn deduplicates_by_normalized_title_across_links_and_db() {
+    fn reconciles_inserts_updates_deletes_and_pg_duplicates() {
+        let id_keep = Uuid::new_v4();
+        let id_drift = Uuid::new_v4();
+        let id_new = Uuid::new_v4();
+        let id_dup_newer = Uuid::new_v4();
+
+        let pg_rows = vec![
+            (id_keep, "  Keep Video  ".to_string(), "fid_keep".to_string()),
+            (id_drift, "Drifted Video".to_string(), "fid_new".to_string()),
+            (id_new, "Brand New".to_string(), "fid_brand_new".to_string()),
+            (id_dup_newer, "keep video".to_string(), "fid_dup".to_string()),
+            (Uuid::new_v4(), "   ".to_string(), "fid_empty".to_string()),
+        ];
+
+        let mongo_synced = vec![
+            SyncedTitleRecord {
+                normalized_title: "keep video".to_string(),
+                video_id: id_keep.to_string(),
+                file_id: "fid_keep".to_string(),
+            },
+            SyncedTitleRecord {
+                normalized_title: "drifted video".to_string(),
+                video_id: id_drift.to_string(),
+                file_id: "fid_old".to_string(),
+            },
+            SyncedTitleRecord {
+                normalized_title: "deleted from platform".to_string(),
+                video_id: Uuid::new_v4().to_string(),
+                file_id: "fid_gone".to_string(),
+            },
+        ];
+
+        let plan = plan_reconciliation(&pg_rows, &mongo_synced);
+
+        assert_eq!(plan.existing_titles.len(), 3);
+        assert!(plan.existing_titles.contains("keep video"));
+        assert!(plan.existing_titles.contains("drifted video"));
+        assert!(plan.existing_titles.contains("brand new"));
+
+        assert_eq!(plan.to_delete, vec!["deleted from platform".to_string()]);
+        assert_eq!(
+            plan.to_insert,
+            vec![PlatformVideo {
+                normalized_title: "brand new".to_string(),
+                video_id: id_new.to_string(),
+                file_id: "fid_brand_new".to_string(),
+            }]
+        );
+        assert_eq!(
+            plan.to_update,
+            vec![PlatformVideo {
+                normalized_title: "drifted video".to_string(),
+                video_id: id_drift.to_string(),
+                file_id: "fid_new".to_string(),
+            }]
+        );
+    }
+
+    #[test]
+    fn deduplicates_scraped_links_by_normalized_title_only() {
         let mut existing = HashSet::new();
         existing.insert("already synced".to_string());
 
@@ -373,10 +637,10 @@ mod tests {
             },
         ];
 
-        let out = select_unsynced_links(scraped, &existing);
-        assert_eq!(out.len(), 2);
-        assert_eq!(out[0].title, "Unique Video");
-        assert_eq!(out[0].download_link, "https://example.com/a.mp4");
-        assert_eq!(out[1].title, "Second Unique");
+        let pending = select_unsynced_links(scraped, &existing);
+        assert_eq!(pending.len(), 2);
+        assert_eq!(pending[0].title, "Unique Video");
+        assert_eq!(pending[0].download_link, "https://example.com/a.mp4");
+        assert_eq!(pending[1].title, "Second Unique");
     }
 }

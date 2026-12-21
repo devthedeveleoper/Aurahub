@@ -22,6 +22,7 @@ pub struct Config {
     pub freeimage_api_key: String,
     pub mongo_uri: String,
     pub mongo_collection: String,
+    pub mongo_sync_collection: String,
     pub mongo_sync_uploader_id: String,
     pub mongo_sync_category: String,
     pub mongo_sync_visibility: String,
@@ -103,6 +104,11 @@ impl Config {
             .map(|v| v.trim().to_string())
             .filter(|v| !v.is_empty())
             .unwrap_or_else(|| "links".to_string());
+        let mongo_sync_collection = env::var("MONGO_SYNC_COLLECTION")
+            .ok()
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty())
+            .unwrap_or_else(|| "synced_titles".to_string());
         let mongo_sync_uploader_id = env::var("MONGO_SYNC_UPLOADER_ID").unwrap_or_default();
         let mongo_sync_category = env::var("MONGO_SYNC_CATEGORY")
             .ok()
@@ -146,6 +152,7 @@ impl Config {
             freeimage_api_key,
             mongo_uri,
             mongo_collection,
+            mongo_sync_collection,
             mongo_sync_uploader_id,
             mongo_sync_category,
             mongo_sync_visibility,

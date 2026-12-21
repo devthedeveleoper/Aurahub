@@ -269,6 +269,7 @@ mod tests {
                 freeimage_api_key: String::new(),
                 mongo_uri: String::new(),
                 mongo_collection: "links".to_string(),
+                mongo_sync_collection: "synced_titles".to_string(),
                 mongo_sync_uploader_id: String::new(),
                 mongo_sync_category: "Other".to_string(),
                 mongo_sync_visibility: "public".to_string(),
