@@ -255,6 +255,8 @@
 				{:else}
 					<div class="divide-y divide-[var(--border)] border-t border-[var(--border)]">
 						{#each playlistQuery.data.videos as video, i (video.id || video.fileId)}
+							{@const uname = video.uploader?.username || video.uploader_username || 'Unknown'}
+							{@const avatar = video.uploader?.avatar || video.uploader_avatar || `https://api.dicebear.com/7.x/identicon/svg?seed=${encodeURIComponent(uname)}`}
 							<div class="group flex min-w-0 items-center gap-3 py-3">
 								<span class="w-5 shrink-0 text-center text-xs tabular-nums text-[var(--text-2)]">{i + 1}</span>
 								<a
@@ -272,9 +274,10 @@
 										<h3 class="line-clamp-2 text-sm font-semibold leading-snug text-[var(--text)] transition-colors duration-150 group-hover:text-[var(--accent)]" title={video.title}>
 											{video.title}
 										</h3>
-										<p class="mt-0.5 text-xs tabular-nums text-[var(--text-2)]">
-											{video.uploader_username || video.uploader?.username || 'Unknown'} · {video.views || 0} views
-										</p>
+										<div class="mt-1 flex items-center gap-1.5 text-xs tabular-nums text-[var(--text-2)]">
+											<img src={avatar} alt={uname} loading="lazy" class="h-4 w-4 shrink-0 rounded-full object-cover" />
+											<span class="truncate">{uname} · {video.views || 0} views</span>
+										</div>
 									</div>
 								</a>
 								{#if isOwner}

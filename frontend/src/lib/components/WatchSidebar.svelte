@@ -189,6 +189,8 @@
 		<div class="flex flex-col gap-3">
 			{#each suggestionsQuery.data.pages as page}
 				{#each (page.videos || []).filter((v: any) => !v.isShort) as nextVideo (nextVideo.id || nextVideo.fileId)}
+					{@const uname = nextVideo.uploader?.username || nextVideo.uploader_username || 'Unknown'}
+					{@const avatar = nextVideo.uploader?.avatar || nextVideo.uploader_avatar || `https://api.dicebear.com/7.x/identicon/svg?seed=${encodeURIComponent(uname)}`}
 					<a
 						href={`/watch/${nextVideo.fileId || nextVideo.id}`}
 						class="group flex min-w-0 items-start gap-2.5 rounded-[6px]"
@@ -208,9 +210,15 @@
 							>
 								{nextVideo.title}
 							</h3>
-							<span class="truncate text-xs text-[var(--text-2)]">
-								{nextVideo.uploader?.username || 'Unknown'}
-							</span>
+							<div class="mt-0.5 flex items-center gap-1.5 text-xs text-[var(--text-2)]">
+								<img
+									src={avatar}
+									alt={uname}
+									loading="lazy"
+									class="h-4 w-4 shrink-0 rounded-full object-cover"
+								/>
+								<span class="truncate">{uname}</span>
+							</div>
 							<span class="text-xs tabular-nums text-[var(--text-2)]">
 								{formatViews(nextVideo.views)} views · {formatTimeAgo(
 									nextVideo.createdAt || nextVideo.created_at

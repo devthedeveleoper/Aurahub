@@ -253,9 +253,7 @@
 							href="/"
 							class="flex items-center gap-2 rounded-[6px] px-1 py-1 text-base font-semibold tracking-tight whitespace-nowrap text-[var(--text)]"
 						>
-							<span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-[6px] border border-[var(--text)]">
-								<span class="h-1.5 w-1.5 rounded-full bg-[var(--accent)]"></span>
-							</span>
+							<img src="/favicon.ico" alt="Aurahub" class="h-6 w-6 shrink-0 object-contain" />
 							<span class="hidden sm:inline">Aurahub</span>
 						</a>
 					</div>

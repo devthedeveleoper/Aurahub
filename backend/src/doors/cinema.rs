@@ -342,14 +342,44 @@ pub async fn search_videos(
     if let Some(os) = &state.opensearch {
         match os.search_videos(&query, "", show_adult, sort_type, 30, 0).await {
             Ok(res) => {
+                let mut user_map: std::collections::HashMap<String, (String, String)> =
+                    std::collections::HashMap::new();
+                if let Some(db) = &state.db {
+                    let uids: Vec<Uuid> = res
+                        .videos
+                        .iter()
+                        .filter_map(|v| Uuid::parse_str(&v.uploader_id).ok())
+                        .collect::<HashSet<_>>()
+                        .into_iter()
+                        .collect();
+                    if !uids.is_empty()
+                        && let Ok(rows) = sqlx::query_as::<_, (Uuid, String, Option<String>)>(
+                            "SELECT id, username, avatar FROM users WHERE id = ANY($1)",
+                        )
+                        .bind(&uids)
+                        .fetch_all(db)
+                        .await
+                    {
+                        for (uid, uname, avatar) in rows {
+                            user_map.insert(uid.to_string(), (uname, avatar.unwrap_or_default()));
+                        }
+                    }
+                }
+
                 let items = res
                     .videos
                     .into_iter()
                     .map(|v| {
-                        let uname = if v.uploader_username.is_empty() {
-                            "Unknown".to_string()
-                        } else {
-                            v.uploader_username
+                        let (uname, avatar) = match user_map.get(&v.uploader_id) {
+                            Some((u, a)) => (u.clone(), a.clone()),
+                            None => (
+                                if v.uploader_username.is_empty() {
+                                    "Unknown".to_string()
+                                } else {
+                                    v.uploader_username
+                                },
+                                String::new(),
+                            ),
                         };
                         json!({
                             "id": v.id,
@@ -364,11 +394,11 @@ pub async fn search_videos(
                             "createdAt": v.created_at,
                             "uploaderId": v.uploader_id,
                             "uploader_username": uname,
-                            "uploader_avatar": "",
+                            "uploader_avatar": avatar,
                             "uploader": {
                                 "id": v.uploader_id,
                                 "username": uname,
-                                "avatar": "",
+                                "avatar": avatar,
                             },
                         })
                     })

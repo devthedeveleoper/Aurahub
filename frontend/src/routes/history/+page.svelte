@@ -118,6 +118,8 @@
 		<div class="flex flex-col gap-4">
 			{#each historyQuery.data as item}
 				{@const video = item.video || item}
+				{@const uname = video.uploader?.username || video.uploader_username || 'Unknown'}
+				{@const avatar = video.uploader?.avatar || video.uploader_avatar || `https://api.dicebear.com/7.x/identicon/svg?seed=${encodeURIComponent(uname)}`}
 				<a
 					href={`/watch/${video.fileId || video.id}`}
 					class="group relative flex min-w-0 flex-col gap-3 rounded-[6px] sm:flex-row"
@@ -132,9 +134,10 @@
 						>
 							{video.title}
 						</h3>
-						<p class="mt-1 truncate text-xs text-[var(--text-2)]">
-							{video.uploader_username || video.uploader?.username || 'Unknown'}
-						</p>
+						<div class="mt-1 flex items-center gap-2 text-xs text-[var(--text-2)]">
+							<img src={avatar} alt={uname} loading="lazy" class="h-5 w-5 shrink-0 rounded-full object-cover" />
+							<span class="truncate">{uname}</span>
+						</div>
 						<p class="mt-0.5 text-xs tabular-nums text-[var(--text-2)]">
 							{formatViews(video.views)} views · Watched {formatTimeAgo(item.watchedAt || item.watched_at)}
 						</p>
