@@ -42,6 +42,7 @@ CREATE TABLE IF NOT EXISTS videos (
     pending_remote_upload_id VARCHAR(255),
     streamtape_status streamtape_status DEFAULT 'active',
     clone_attempts INTEGER DEFAULT 0,
+    source VARCHAR(32) NOT NULL DEFAULT 'user',
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
@@ -138,6 +139,8 @@ CREATE INDEX IF NOT EXISTS idx_watch_later_created_at ON watch_later(created_at 
 -- Backward-compatibility column migrations
 ALTER TABLE users ADD COLUMN IF NOT EXISTS show_adult_content BOOLEAN DEFAULT FALSE;
 ALTER TABLE videos ADD COLUMN IF NOT EXISTS is_adult BOOLEAN DEFAULT FALSE;
+ALTER TABLE videos ADD COLUMN IF NOT EXISTS source VARCHAR(32) NOT NULL DEFAULT 'user';
+CREATE INDEX IF NOT EXISTS idx_videos_source ON videos(source);
 ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin BOOLEAN DEFAULT FALSE;
 
 -- System settings & administrative kill switches

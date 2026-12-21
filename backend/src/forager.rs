@@ -51,6 +51,7 @@ struct PlatformVideo {
     normalized_title: String,
     video_id: String,
     file_id: String,
+    source: String,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -61,6 +62,8 @@ struct SyncedTitleRecord {
     video_id: String,
     #[serde(default)]
     file_id: String,
+    #[serde(default)]
+    source: String,
 }
 
 #[derive(Debug, Default)]
@@ -78,11 +81,11 @@ fn normalize_title(title: &str) -> String {
 /// Computes the exact diff needed to make `synced_titles` match PostgreSQL `videos`.
 /// If multiple PG rows share the same normalized title, the first row (oldest) wins.
 fn plan_reconciliation(
-    pg_rows: &[(Uuid, String, String)],
+    pg_rows: &[(Uuid, String, String, String)],
     mongo_synced: &[SyncedTitleRecord],
 ) -> ReconcilePlan {
     let mut pg_by_title: HashMap<String, PlatformVideo> = HashMap::new();
-    for (id, title, file_id) in pg_rows {
+    for (id, title, file_id, source) in pg_rows {
         let norm = normalize_title(title);
         if norm.is_empty() {
             continue;
@@ -91,6 +94,7 @@ fn plan_reconciliation(
             normalized_title: norm,
             video_id: id.to_string(),
             file_id: file_id.clone(),
+            source: source.clone(),
         });
     }
 
@@ -114,7 +118,10 @@ fn plan_reconciliation(
         match mongo_by_title.get(norm) {
             None => to_insert.push(pg.clone()),
             Some(existing) => {
-                if existing.video_id != pg.video_id || existing.file_id != pg.file_id {
+                if existing.video_id != pg.video_id
+                    || existing.file_id != pg.file_id
+                    || existing.source != pg.source
+                {
                     to_update.push(pg.clone());
                 }
             }
@@ -171,6 +178,7 @@ async fn upsert_synced_title(
     normalized_title: &str,
     video_id: &str,
     file_id: &str,
+    source: &str,
 ) -> bool {
     match sync_col
         .update_one(
@@ -180,6 +188,7 @@ async fn upsert_synced_title(
                     "normalized_title": normalized_title,
                     "video_id": video_id,
                     "file_id": file_id,
+                    "source": source,
                     "synced_at": BsonDateTime::now(),
                 }
             },
@@ -197,14 +206,14 @@ async fn upsert_synced_title(
 
 async fn reconcile_sync_collection(
     sync_col: &Collection<Document>,
-    pg_rows: &[(Uuid, String, String)],
+    pg_rows: &[(Uuid, String, String, String)],
 ) -> Result<(HashSet<String>, usize, usize, usize), String> {
     ensure_sync_index(sync_col).await;
 
     let mut cursor = sync_col
         .clone_with_type::<SyncedTitleRecord>()
         .find(doc! {})
-        .projection(doc! { "_id": 0, "normalized_title": 1, "video_id": 1, "file_id": 1 })
+        .projection(doc! { "_id": 0, "normalized_title": 1, "video_id": 1, "file_id": 1, "source": 1 })
         .await
         .map_err(|e| format!("Sync collection read failed: {e}"))?;
 
@@ -236,6 +245,7 @@ async fn reconcile_sync_collection(
                     "normalized_title": &p.normalized_title,
                     "video_id": &p.video_id,
                     "file_id": &p.file_id,
+                    "source": &p.source,
                     "synced_at": now,
                 }
             })
@@ -248,7 +258,15 @@ async fn reconcile_sync_collection(
 
     let mut updated = 0usize;
     for p in &plan.to_update {
-        if upsert_synced_title(sync_col, &p.normalized_title, &p.video_id, &p.file_id).await {
+        if upsert_synced_title(
+            sync_col,
+            &p.normalized_title,
+            &p.video_id,
+            &p.file_id,
+            &p.source,
+        )
+        .await
+        {
             updated += 1;
         }
     }
@@ -333,8 +351,8 @@ async fn run_sync_cycle(
     let mongo_db = client.database(&db_name);
 
     // 1. Reconcile PostgreSQL videos -> dedicated MongoDB sync tracking collection.
-    let pg_rows: Vec<(Uuid, String, String)> =
-        sqlx::query_as("SELECT id, title, file_id FROM videos ORDER BY created_at ASC")
+    let pg_rows: Vec<(Uuid, String, String, String)> =
+        sqlx::query_as("SELECT id, title, file_id, source FROM videos ORDER BY created_at ASC")
             .fetch_all(db)
             .await
             .map_err(|e| e.to_string())?;
@@ -386,15 +404,15 @@ async fn run_sync_cycle(
 
         // Re-check Postgres right before uploading in case the title was added mid-cycle.
         let norm = normalize_title(&item.title);
-        let existing_pg: Option<(Uuid, String)> = sqlx::query_as(
-            "SELECT id, file_id FROM videos WHERE LOWER(TRIM(title)) = $1 ORDER BY created_at ASC LIMIT 1",
+        let existing_pg: Option<(Uuid, String, String)> = sqlx::query_as(
+            "SELECT id, file_id, source FROM videos WHERE LOWER(TRIM(title)) = $1 ORDER BY created_at ASC LIMIT 1",
         )
         .bind(&norm)
         .fetch_optional(db)
         .await
         .unwrap_or(None);
-        if let Some((vid, fid)) = existing_pg {
-            upsert_synced_title(&sync_col, &norm, &vid.to_string(), &fid).await;
+        if let Some((vid, fid, src)) = existing_pg {
+            upsert_synced_title(&sync_col, &norm, &vid.to_string(), &fid, &src).await;
             skipped += 1;
             continue;
         }
@@ -461,8 +479,8 @@ async fn run_sync_cycle(
 
         let stream_url = format!("https://streamtape.com/e/{link_id}/");
         let saved = sqlx::query_as::<_, (Uuid, Option<DateTime<Utc>>)>(
-            "INSERT INTO videos (title, file_id, category, visibility, uploader_id, is_short, is_adult, streamtape_url, streamtape_status)
-             VALUES ($1, $2, $3, $4::video_visibility, $5, $6, $7, $8, 'active'::streamtape_status)
+            "INSERT INTO videos (title, file_id, category, visibility, uploader_id, is_short, is_adult, streamtape_url, streamtape_status, source)
+             VALUES ($1, $2, $3, $4::video_visibility, $5, $6, $7, $8, 'active'::streamtape_status, 'crawler')
              RETURNING id, created_at",
         )
         .bind(&item.title)
@@ -480,7 +498,7 @@ async fn run_sync_cycle(
             Ok((vid, created_at)) => {
                 uploaded += 1;
                 let vid_str = vid.to_string();
-                upsert_synced_title(&sync_col, &norm, &vid_str, &link_id).await;
+                upsert_synced_title(&sync_col, &norm, &vid_str, &link_id, "crawler").await;
                 invalidate_feed_cache(&state.cache).await;
                 info!("[Forager] Synced video id={vid_str} (remote_id={remote_id})");
 
@@ -554,11 +572,36 @@ mod tests {
         let id_dup_newer = Uuid::new_v4();
 
         let pg_rows = vec![
-            (id_keep, "  Keep Video  ".to_string(), "fid_keep".to_string()),
-            (id_drift, "Drifted Video".to_string(), "fid_new".to_string()),
-            (id_new, "Brand New".to_string(), "fid_brand_new".to_string()),
-            (id_dup_newer, "keep video".to_string(), "fid_dup".to_string()),
-            (Uuid::new_v4(), "   ".to_string(), "fid_empty".to_string()),
+            (
+                id_keep,
+                "  Keep Video  ".to_string(),
+                "fid_keep".to_string(),
+                "user".to_string(),
+            ),
+            (
+                id_drift,
+                "Drifted Video".to_string(),
+                "fid_new".to_string(),
+                "crawler".to_string(),
+            ),
+            (
+                id_new,
+                "Brand New".to_string(),
+                "fid_brand_new".to_string(),
+                "crawler".to_string(),
+            ),
+            (
+                id_dup_newer,
+                "keep video".to_string(),
+                "fid_dup".to_string(),
+                "crawler".to_string(),
+            ),
+            (
+                Uuid::new_v4(),
+                "   ".to_string(),
+                "fid_empty".to_string(),
+                "user".to_string(),
+            ),
         ];
 
         let mongo_synced = vec![
@@ -566,16 +609,19 @@ mod tests {
                 normalized_title: "keep video".to_string(),
                 video_id: id_keep.to_string(),
                 file_id: "fid_keep".to_string(),
+                source: "user".to_string(),
             },
             SyncedTitleRecord {
                 normalized_title: "drifted video".to_string(),
                 video_id: id_drift.to_string(),
                 file_id: "fid_old".to_string(),
+                source: "crawler".to_string(),
             },
             SyncedTitleRecord {
                 normalized_title: "deleted from platform".to_string(),
                 video_id: Uuid::new_v4().to_string(),
                 file_id: "fid_gone".to_string(),
+                source: "crawler".to_string(),
             },
         ];
 
@@ -593,6 +639,7 @@ mod tests {
                 normalized_title: "brand new".to_string(),
                 video_id: id_new.to_string(),
                 file_id: "fid_brand_new".to_string(),
+                source: "crawler".to_string(),
             }]
         );
         assert_eq!(
@@ -601,6 +648,7 @@ mod tests {
                 normalized_title: "drifted video".to_string(),
                 video_id: id_drift.to_string(),
                 file_id: "fid_new".to_string(),
+                source: "crawler".to_string(),
             }]
         );
     }
