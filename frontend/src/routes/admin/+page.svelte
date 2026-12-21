@@ -566,19 +566,19 @@
 {:else if !userState.user?.isAdmin}
 	<!-- Access Denied -->
 	<div class="mx-auto max-w-xl py-16 text-center">
-		<div class="rounded-3xl border border-destructive/30 bg-destructive/10 p-8 shadow-xl">
-			<div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-destructive/20 text-destructive">
+		<div class="rounded-[6px] border border-destructive/30 bg-destructive/10 p-8">
+			<div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-[6px] bg-destructive/20 text-destructive">
 				<ShieldAlert class="h-8 w-8" />
 			</div>
-			<h1 class="text-2xl font-bold text-foreground">Access Restricted</h1>
+			<h1 class="text-2xl font-semibold text-foreground">Access Restricted</h1>
 			<p class="mt-2 text-sm text-muted-foreground leading-relaxed">
 				You must have administrator privileges to access the Aurahub Admin Console. If you believe this is an error, contact the system administrator.
 			</p>
 			<div class="mt-6 flex justify-center gap-3">
-				<Button onclick={() => goto('/')} variant="outline" class="rounded-full">
+				<Button onclick={() => goto('/')} variant="outline" class="rounded-[6px]">
 					Return to Feed
 				</Button>
-				<Button onclick={() => goto('/profile')} class="rounded-full">
+				<Button onclick={() => goto('/profile')} class="rounded-[6px]">
 					My Profile
 				</Button>
 			</div>
@@ -588,14 +588,14 @@
 	<!-- Admin Panel Main Content -->
 	<div class="space-y-6">
 		<!-- Header Banner -->
-		<div class="relative overflow-hidden rounded-3xl border border-amber-500/20 bg-gradient-to-r from-amber-500/10 via-background to-rose-500/10 p-6 shadow-xl md:p-8">
+		<div class="relative overflow-hidden rounded-[6px] border border-amber-500/20 bg-[var(--surface)] p-6 md:p-8">
 			<div class="relative z-10 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 				<div class="space-y-1.5">
-					<div class="inline-flex items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/15 px-3 py-1 text-xs font-bold text-amber-500">
+					<div class="inline-flex items-center gap-2 rounded-[6px] border border-amber-500/30 bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-500">
 						<Crown class="h-3.5 w-3.5" />
 						<span>Aurahub Operations Control</span>
 					</div>
-					<h1 class="text-2xl font-black tracking-tight text-foreground md:text-3xl">
+					<h1 class="text-2xl font-semibold tracking-tight text-foreground md:text-3xl">
 						Admin Dashboard & Moderation
 					</h1>
 					<p class="text-xs text-muted-foreground md:text-sm">
@@ -605,15 +605,15 @@
 
 				<!-- Live Status Pills & Quick Actions -->
 				<div class="flex flex-wrap items-center gap-2.5">
-					<div class="flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-400">
-						<span class="h-2 w-2 rounded-full bg-emerald-400 animate-pulse"></span>
+					<div class="flex items-center gap-1.5 rounded-[6px] border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-400">
+						<span class="h-2 w-2 rounded-full bg-emerald-400"></span>
 						<span>System Healthy</span>
 					</div>
 					<Button
 						variant="outline"
 						size="sm"
 						onclick={() => queryClient.invalidateQueries()}
-						class="rounded-full gap-1.5 text-xs font-medium"
+						class="rounded-[6px] gap-1.5 text-xs font-medium"
 					>
 						<RefreshCw class="h-3.5 w-3.5" />
 						<span>Sync Data</span>
@@ -625,7 +625,7 @@
 		<!-- Toast Notification -->
 		{#if toastMessage}
 			<div
-				class="animate-in fade-in slide-in-from-top-2 flex items-center justify-between rounded-2xl border px-4 py-3 text-sm font-semibold shadow-lg duration-200 {toastMessage.type === 'success' ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-400' : 'border-destructive/40 bg-destructive/15 text-destructive'}"
+				class="animate-in fade-in slide-in-from-top-2 flex items-center justify-between rounded-[6px] border px-4 py-3 text-sm font-semibold duration-150 {toastMessage.type === 'success' ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-400' : 'border-destructive/40 bg-destructive/15 text-destructive'}"
 			>
 				<div class="flex items-center gap-2.5">
 					{#if toastMessage.type === 'success'}
@@ -650,7 +650,7 @@
 			<button
 				type="button"
 				onclick={() => (activeTab = 'overview')}
-				class="flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all {activeTab === 'overview' ? 'bg-primary text-primary-foreground shadow-md' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
+				class="flex items-center gap-2 rounded-[6px] px-4 py-2.5 text-sm font-semibold transition-all {activeTab === 'overview' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
 			>
 				<Activity class="h-4 w-4" />
 				<span>Overview & KPIs</span>
@@ -658,12 +658,12 @@
 			<button
 				type="button"
 				onclick={() => (activeTab = 'videos')}
-				class="flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all {activeTab === 'videos' ? 'bg-primary text-primary-foreground shadow-md' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
+				class="flex items-center gap-2 rounded-[6px] px-4 py-2.5 text-sm font-semibold transition-all {activeTab === 'videos' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
 			>
 				<Film class="h-4 w-4" />
 				<span>Video Moderation</span>
 				{#if statsQuery.data?.videos?.total}
-					<span class="rounded-full bg-background/20 px-2 py-0.5 text-xs font-bold">
+					<span class="rounded-[6px] bg-background/20 px-2 py-0.5 text-xs font-semibold">
 						{statsQuery.data.videos.total}
 					</span>
 				{/if}
@@ -671,12 +671,12 @@
 			<button
 				type="button"
 				onclick={() => (activeTab = 'users')}
-				class="flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all {activeTab === 'users' ? 'bg-primary text-primary-foreground shadow-md' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
+				class="flex items-center gap-2 rounded-[6px] px-4 py-2.5 text-sm font-semibold transition-all {activeTab === 'users' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
 			>
 				<Users class="h-4 w-4" />
 				<span>User Directory</span>
 				{#if statsQuery.data?.users?.total}
-					<span class="rounded-full bg-background/20 px-2 py-0.5 text-xs font-bold">
+					<span class="rounded-[6px] bg-background/20 px-2 py-0.5 text-xs font-semibold">
 						{statsQuery.data.users.total}
 					</span>
 				{/if}
@@ -684,12 +684,12 @@
 			<button
 				type="button"
 				onclick={() => (activeTab = 'operations')}
-				class="flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all {activeTab === 'operations' ? 'bg-primary text-primary-foreground shadow-md' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
+				class="flex items-center gap-2 rounded-[6px] px-4 py-2.5 text-sm font-semibold transition-all {activeTab === 'operations' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
 			>
 				<Server class="h-4 w-4" />
 				<span>Operations & Lifecycle</span>
 				{#if statsQuery.data?.streamtape?.needingRefresh > 0}
-					<span class="rounded-full bg-amber-500/20 px-2 py-0.5 text-xs font-bold text-amber-400">
+					<span class="rounded-[6px] bg-amber-500/20 px-2 py-0.5 text-xs font-semibold text-amber-400">
 						{statsQuery.data.streamtape.needingRefresh} due
 					</span>
 				{/if}
@@ -697,16 +697,16 @@
 			<button
 				type="button"
 				onclick={() => (activeTab = 'killswitches')}
-				class="flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all {activeTab === 'killswitches' ? 'bg-primary text-primary-foreground shadow-md' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
+				class="flex items-center gap-2 rounded-[6px] px-4 py-2.5 text-sm font-semibold transition-all {activeTab === 'killswitches' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
 			>
-				<Zap class="h-4 w-4 {countActiveKillSwitches(killSwitchesQuery.data) > 0 ? 'text-amber-400 fill-amber-400 animate-pulse' : ''}" />
+				<Zap class="h-4 w-4 {countActiveKillSwitches(killSwitchesQuery.data) > 0 ? 'text-amber-400 fill-amber-400' : ''}" />
 				<span>Kill Switches & Superpowers</span>
 				{#if countActiveKillSwitches(killSwitchesQuery.data) > 0}
-					<span class="rounded-full bg-destructive/30 border border-destructive/50 px-2 py-0.5 text-xs font-bold text-destructive">
+					<span class="rounded-[6px] bg-destructive/30 border border-destructive/50 px-2 py-0.5 text-xs font-semibold text-destructive">
 						{countActiveKillSwitches(killSwitchesQuery.data)} ARMED
 					</span>
 				{:else}
-					<span class="rounded-full bg-emerald-500/20 px-2 py-0.5 text-xs font-bold text-emerald-400">
+					<span class="rounded-[6px] bg-emerald-500/20 px-2 py-0.5 text-xs font-semibold text-emerald-400">
 						NORMAL
 					</span>
 				{/if}
@@ -720,21 +720,21 @@
 				{#if statsQuery.isPending}
 					<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
 						{#each Array(4) as _}
-							<Skeleton class="h-32 rounded-3xl" />
+							<Skeleton class="h-32 rounded-[6px]" />
 						{/each}
 					</div>
 				{:else if statsQuery.data}
 					{@const s = statsQuery.data}
 					<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
 						<!-- Card 1: Users -->
-						<div class="group relative overflow-hidden rounded-3xl border border-border/80 bg-card p-6 shadow-sm transition-all hover:border-primary/40 hover:shadow-lg">
+						<div class="group relative overflow-hidden rounded-[6px] border border-border/80 bg-card p-6 transition-all hover:border-[var(--accent)]">
 							<div class="flex items-center justify-between">
-								<span class="text-xs font-bold tracking-wider uppercase text-muted-foreground">Registered Users</span>
-								<div class="rounded-2xl bg-blue-500/10 p-2.5 text-blue-500">
+								<span class="text-xs font-semibold text-muted-foreground">Registered Users</span>
+								<div class="rounded-[6px] bg-blue-500/10 p-2.5 text-blue-500">
 									<Users class="h-5 w-5" />
 								</div>
 							</div>
-							<p class="mt-3 text-3xl font-black tracking-tight text-foreground">{formatNumber(s.users.total)}</p>
+							<p class="mt-3 text-3xl font-semibold tracking-tight text-foreground">{formatNumber(s.users.total)}</p>
 							<div class="mt-2 flex items-center justify-between text-xs text-muted-foreground">
 								<span>18+ Enabled: <strong class="text-foreground">{s.users.adultEnabled}</strong></span>
 								<span class="text-emerald-500">+{s.users.recentSignups} this wk</span>
@@ -742,29 +742,29 @@
 						</div>
 
 						<!-- Card 2: Videos -->
-						<div class="group relative overflow-hidden rounded-3xl border border-border/80 bg-card p-6 shadow-sm transition-all hover:border-primary/40 hover:shadow-lg">
+						<div class="group relative overflow-hidden rounded-[6px] border border-border/80 bg-card p-6 transition-all hover:border-[var(--accent)]">
 							<div class="flex items-center justify-between">
-								<span class="text-xs font-bold tracking-wider uppercase text-muted-foreground">Total Videos</span>
-								<div class="rounded-2xl bg-purple-500/10 p-2.5 text-purple-500">
+								<span class="text-xs font-semibold text-muted-foreground">Total Videos</span>
+								<div class="rounded-[6px] bg-purple-500/10 p-2.5 text-purple-500">
 									<Film class="h-5 w-5" />
 								</div>
 							</div>
-							<p class="mt-3 text-3xl font-black tracking-tight text-foreground">{formatNumber(s.videos.total)}</p>
+							<p class="mt-3 text-3xl font-semibold tracking-tight text-foreground">{formatNumber(s.videos.total)}</p>
 							<div class="mt-2 flex items-center gap-2 text-xs">
-								<span class="rounded-full bg-emerald-500/15 px-2 py-0.5 font-bold text-emerald-500">{s.videos.safe} Safe</span>
-								<span class="rounded-full bg-rose-500/15 px-2 py-0.5 font-bold text-rose-500">{s.videos.adult} 18+</span>
+								<span class="rounded-[6px] bg-emerald-500/15 px-2 py-0.5 font-semibold text-emerald-500">{s.videos.safe} Safe</span>
+								<span class="rounded-[6px] bg-rose-500/15 px-2 py-0.5 font-semibold text-rose-500">{s.videos.adult} 18+</span>
 							</div>
 						</div>
 
 						<!-- Card 3: Views & Plays -->
-						<div class="group relative overflow-hidden rounded-3xl border border-border/80 bg-card p-6 shadow-sm transition-all hover:border-primary/40 hover:shadow-lg">
+						<div class="group relative overflow-hidden rounded-[6px] border border-border/80 bg-card p-6 transition-all hover:border-[var(--accent)]">
 							<div class="flex items-center justify-between">
-								<span class="text-xs font-bold tracking-wider uppercase text-muted-foreground">Platform Views</span>
-								<div class="rounded-2xl bg-amber-500/10 p-2.5 text-amber-500">
+								<span class="text-xs font-semibold text-muted-foreground">Platform Views</span>
+								<div class="rounded-[6px] bg-amber-500/10 p-2.5 text-amber-500">
 									<Eye class="h-5 w-5" />
 								</div>
 							</div>
-							<p class="mt-3 text-3xl font-black tracking-tight text-foreground">{formatNumber(s.videos.totalViews)}</p>
+							<p class="mt-3 text-3xl font-semibold tracking-tight text-foreground">{formatNumber(s.videos.totalViews)}</p>
 							<div class="mt-2 flex items-center gap-3 text-xs text-muted-foreground">
 								<span>{formatNumber(s.engagement.likes)} Likes</span>
 								<span>•</span>
@@ -773,14 +773,14 @@
 						</div>
 
 						<!-- Card 4: Streamtape Health -->
-						<div class="group relative overflow-hidden rounded-3xl border border-border/80 bg-card p-6 shadow-sm transition-all hover:border-primary/40 hover:shadow-lg">
+						<div class="group relative overflow-hidden rounded-[6px] border border-border/80 bg-card p-6 transition-all hover:border-[var(--accent)]">
 							<div class="flex items-center justify-between">
-								<span class="text-xs font-bold tracking-wider uppercase text-muted-foreground">Streamtape Storage</span>
-								<div class="rounded-2xl bg-rose-500/10 p-2.5 text-rose-500">
+								<span class="text-xs font-semibold text-muted-foreground">Streamtape Storage</span>
+								<div class="rounded-[6px] bg-rose-500/10 p-2.5 text-rose-500">
 									<Database class="h-5 w-5" />
 								</div>
 							</div>
-							<p class="mt-3 text-3xl font-black tracking-tight text-foreground">
+							<p class="mt-3 text-3xl font-semibold tracking-tight text-foreground">
 								{formatNumber(s.streamtape.active)} <span class="text-sm font-normal text-muted-foreground">Active</span>
 							</p>
 							<div class="mt-2 flex items-center justify-between text-xs">
@@ -793,15 +793,15 @@
 					<!-- Visual Distribution Bars -->
 					<div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
 						<!-- Content Distribution Card -->
-						<div class="rounded-3xl border border-border/80 bg-card p-6 shadow-sm">
+						<div class="rounded-[6px] border border-border/80 bg-card p-6">
 							<div class="flex items-center justify-between mb-4">
-								<h2 class="text-base font-bold text-foreground">Content Classification Ratio</h2>
+								<h2 class="text-base font-semibold text-foreground">Content Classification Ratio</h2>
 								<span class="text-xs text-muted-foreground">Safe vs 18+ Content</span>
 							</div>
 							<div class="space-y-3">
-								<div class="flex h-4 w-full overflow-hidden rounded-full bg-muted">
-									<div class="bg-emerald-500 transition-all duration-500" style="width: {getSafePct(s)}%"></div>
-									<div class="bg-rose-500 transition-all duration-500" style="width: {100 - getSafePct(s)}%"></div>
+								<div class="flex h-4 w-full overflow-hidden rounded-[6px] bg-muted">
+									<div class="bg-emerald-500 transition-all duration-150" style="width: {getSafePct(s)}%"></div>
+									<div class="bg-rose-500 transition-all duration-150" style="width: {100 - getSafePct(s)}%"></div>
 								</div>
 								<div class="flex items-center justify-between text-xs font-semibold">
 									<span class="flex items-center gap-1.5 text-emerald-500">
@@ -817,15 +817,15 @@
 						</div>
 
 						<!-- Storage Renewal Health Card -->
-						<div class="rounded-3xl border border-border/80 bg-card p-6 shadow-sm">
+						<div class="rounded-[6px] border border-border/80 bg-card p-6">
 							<div class="flex items-center justify-between mb-4">
-								<h2 class="text-base font-bold text-foreground">Streamtape 28-Day Renewal Status</h2>
+								<h2 class="text-base font-semibold text-foreground">Streamtape 28-Day Renewal Status</h2>
 								<span class="text-xs text-muted-foreground">Anti-Expiration Health</span>
 							</div>
 							<div class="space-y-3">
-								<div class="flex h-4 w-full overflow-hidden rounded-full bg-muted">
-									<div class="bg-blue-500 transition-all duration-500" style="width: {getFreshPct(s)}%"></div>
-									<div class="bg-amber-500 transition-all duration-500" style="width: {100 - getFreshPct(s)}%"></div>
+								<div class="flex h-4 w-full overflow-hidden rounded-[6px] bg-muted">
+									<div class="bg-blue-500 transition-all duration-150" style="width: {getFreshPct(s)}%"></div>
+									<div class="bg-amber-500 transition-all duration-150" style="width: {100 - getFreshPct(s)}%"></div>
 								</div>
 								<div class="flex items-center justify-between text-xs font-semibold">
 									<span class="text-blue-400">Fresh / Active: {getFreshCount(s)} ({getFreshPct(s)}%)</span>
@@ -840,14 +840,14 @@
 						<button
 							type="button"
 							onclick={() => (activeTab = 'videos')}
-							class="flex items-center justify-between rounded-2xl border border-border/80 bg-card p-4 text-left transition-all hover:border-primary hover:bg-muted/40"
+							class="flex items-center justify-between rounded-[6px] border border-border/80 bg-card p-4 text-left transition-all hover:border-primary hover:bg-muted/40"
 						>
 							<div class="flex items-center gap-3">
-								<div class="rounded-xl bg-purple-500/15 p-2.5 text-purple-400">
+								<div class="rounded-[6px] bg-purple-500/15 p-2.5 text-purple-400">
 									<Film class="h-5 w-5" />
 								</div>
 								<div>
-									<p class="text-sm font-bold text-foreground">Moderate Videos</p>
+									<p class="text-sm font-semibold text-foreground">Moderate Videos</p>
 									<p class="text-xs text-muted-foreground">Recategorize or delete videos</p>
 								</div>
 							</div>
@@ -857,14 +857,14 @@
 						<button
 							type="button"
 							onclick={() => (activeTab = 'users')}
-							class="flex items-center justify-between rounded-2xl border border-border/80 bg-card p-4 text-left transition-all hover:border-primary hover:bg-muted/40"
+							class="flex items-center justify-between rounded-[6px] border border-border/80 bg-card p-4 text-left transition-all hover:border-primary hover:bg-muted/40"
 						>
 							<div class="flex items-center gap-3">
-								<div class="rounded-xl bg-blue-500/15 p-2.5 text-blue-400">
+								<div class="rounded-[6px] bg-blue-500/15 p-2.5 text-blue-400">
 									<Users class="h-5 w-5" />
 								</div>
 								<div>
-									<p class="text-sm font-bold text-foreground">Manage Users</p>
+									<p class="text-sm font-semibold text-foreground">Manage Users</p>
 									<p class="text-xs text-muted-foreground">Permissions and roles</p>
 								</div>
 							</div>
@@ -874,14 +874,14 @@
 						<button
 							type="button"
 							onclick={() => (activeTab = 'operations')}
-							class="flex items-center justify-between rounded-2xl border border-border/80 bg-card p-4 text-left transition-all hover:border-primary hover:bg-muted/40"
+							class="flex items-center justify-between rounded-[6px] border border-border/80 bg-card p-4 text-left transition-all hover:border-primary hover:bg-muted/40"
 						>
 							<div class="flex items-center gap-3">
-								<div class="rounded-xl bg-amber-500/15 p-2.5 text-amber-400">
+								<div class="rounded-[6px] bg-amber-500/15 p-2.5 text-amber-400">
 									<Server class="h-5 w-5" />
 								</div>
 								<div>
-									<p class="text-sm font-bold text-foreground">28-Day Re-upload Tool</p>
+									<p class="text-sm font-semibold text-foreground">28-Day Re-upload Tool</p>
 									<p class="text-xs text-muted-foreground">Run remote renewal cycle</p>
 								</div>
 							</div>
@@ -896,7 +896,7 @@
 		{#if activeTab === 'videos'}
 			<div class="space-y-4">
 				<!-- Search & Filter Controls -->
-				<div class="flex flex-col gap-3 rounded-2xl border border-border/80 bg-card p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+				<div class="flex flex-col gap-3 rounded-[6px] border border-border/80 bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
 					<div class="relative flex-1">
 						<Search class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
 						<input
@@ -904,7 +904,7 @@
 							value={videoSearch}
 							oninput={handleVideoSearchInput}
 							placeholder="Search videos by title or uploader username..."
-							class="w-full rounded-xl border border-border bg-background py-2 pr-4 pl-9 text-sm focus:ring-2 focus:ring-primary/20 focus:outline-none"
+							class="w-full rounded-[6px] border border-border bg-background py-2 pr-4 pl-9 text-sm focus:ring-2 focus:ring-primary/20 focus:outline-none"
 						/>
 					</div>
 
@@ -913,7 +913,7 @@
 						<select
 							bind:value={videoAdultFilter}
 							onchange={() => (videoPage = 1)}
-							class="rounded-xl border border-border bg-background px-3 py-2 text-xs font-semibold focus:outline-none"
+							class="rounded-[6px] border border-border bg-background px-3 py-2 text-xs font-semibold focus:outline-none"
 						>
 							<option value="all">All Content</option>
 							<option value="false">🛡️ Safe Only</option>
@@ -924,7 +924,7 @@
 						<select
 							bind:value={videoStatusFilter}
 							onchange={() => (videoPage = 1)}
-							class="rounded-xl border border-border bg-background px-3 py-2 text-xs font-semibold focus:outline-none"
+							class="rounded-[6px] border border-border bg-background px-3 py-2 text-xs font-semibold focus:outline-none"
 						>
 							<option value="all">All Stream Status</option>
 							<option value="active">🟢 Active</option>
@@ -936,7 +936,7 @@
 						<select
 							bind:value={videoSort}
 							onchange={() => (videoPage = 1)}
-							class="rounded-xl border border-border bg-background px-3 py-2 text-xs font-semibold focus:outline-none"
+							class="rounded-[6px] border border-border bg-background px-3 py-2 text-xs font-semibold focus:outline-none"
 						>
 							<option value="newest">Newest First</option>
 							<option value="views">Most Views</option>
@@ -946,11 +946,11 @@
 				</div>
 
 				<!-- Video Table -->
-				<div class="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm">
+				<div class="overflow-hidden rounded-[6px] border border-border/80 bg-card">
 					{#if videosQuery.isPending}
 						<div class="p-8 space-y-3">
 							{#each Array(5) as _}
-								<Skeleton class="h-16 w-full rounded-xl" />
+								<Skeleton class="h-16 w-full rounded-[6px]" />
 							{/each}
 						</div>
 					{:else if videosQuery.data?.videos?.length === 0}
@@ -962,7 +962,7 @@
 					{:else if videosQuery.data}
 						<div class="overflow-x-auto">
 							<table class="w-full text-left text-xs">
-								<thead class="border-b bg-muted/40 font-bold uppercase tracking-wider text-muted-foreground">
+								<thead class="border-b bg-muted/40 font-semibold text-muted-foreground">
 									<tr>
 										<th class="p-3.5">Video</th>
 										<th class="p-3.5">Uploader</th>
@@ -980,7 +980,7 @@
 											<!-- Video Info -->
 											<td class="p-3.5 min-w-[260px] max-w-[340px]">
 												<div class="flex items-center gap-3">
-													<div class="relative h-12 w-20 shrink-0 overflow-hidden rounded-lg bg-black">
+													<div class="relative h-12 w-20 shrink-0 overflow-hidden rounded-[6px] bg-black">
 														{#if v.thumbnailUrl}
 															<img src={v.thumbnailUrl} alt="" class="h-full w-full object-cover" />
 														{:else}
@@ -989,7 +989,7 @@
 															</div>
 														{/if}
 														{#if v.isShort}
-															<span class="absolute bottom-1 right-1 rounded bg-black/80 px-1 text-[9px] font-bold text-white">Short</span>
+															<span class="absolute bottom-1 right-1 rounded bg-black/80 px-1 text-[9px] font-semibold text-white">Short</span>
 														{/if}
 													</div>
 													<div class="min-w-0 flex-1">
@@ -1031,9 +1031,7 @@
 													type="button"
 													disabled={updatingVideoId === v.id}
 													onclick={() => toggleVideoAdult(v.id, v.isAdult)}
-													class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold transition-all select-none {v.isAdult
-														? 'border border-rose-500/40 bg-rose-500/15 text-rose-500 hover:bg-rose-500/25'
-														: 'border border-emerald-500/40 bg-emerald-500/15 text-emerald-500 hover:bg-emerald-500/25'}"
+													class="inline-flex items-center gap-1.5 rounded-[6px] px-2.5 py-1 text-[11px] font-semibold transition-all select-none {v.isAdult ? 'border border-rose-500/40 bg-rose-500/15 text-rose-500 hover:bg-rose-500/25' : 'border border-emerald-500/40 bg-emerald-500/15 text-emerald-500 hover:bg-emerald-500/25'}"
 													title="Click to toggle adult status"
 												>
 													{#if updatingVideoId === v.id}
@@ -1052,7 +1050,7 @@
 													value={v.visibility || 'public'}
 													onchange={(e) => changeVideoVisibility(v.id, e.currentTarget.value)}
 													disabled={updatingVideoId === v.id}
-													class="rounded-lg border border-border bg-background px-2 py-1 text-[11px] font-medium focus:outline-none"
+													class="rounded-[6px] border border-border bg-background px-2 py-1 text-[11px] font-medium focus:outline-none"
 												>
 													<option value="public">Public</option>
 													<option value="unlisted">Unlisted</option>
@@ -1063,15 +1061,15 @@
 											<!-- Streamtape Status -->
 											<td class="p-3.5 whitespace-nowrap">
 												{#if v.streamtapeStatus === 'active'}
-													<span class="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-400">
+													<span class="inline-flex items-center gap-1 rounded-[6px] bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-400">
 														<span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span> Active
 													</span>
 												{:else if v.streamtapeStatus === 'dead'}
-													<span class="inline-flex items-center gap-1 rounded-full bg-destructive/15 px-2 py-0.5 text-[10px] font-bold text-destructive">
+													<span class="inline-flex items-center gap-1 rounded-[6px] bg-destructive/15 px-2 py-0.5 text-[10px] font-semibold text-destructive">
 														<span class="h-1.5 w-1.5 rounded-full bg-destructive"></span> Dead
 													</span>
 												{:else}
-													<span class="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-400">
+													<span class="inline-flex items-center gap-1 rounded-[6px] bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-400">
 														<span class="h-1.5 w-1.5 rounded-full bg-amber-400"></span> Pending
 													</span>
 												{/if}
@@ -1088,7 +1086,7 @@
 													<a
 														href="/watch/{v.fileId || v.id}"
 														target="_blank"
-														class="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+														class="rounded-[6px] p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
 														title="Watch Video"
 													>
 														<ExternalLink class="h-4 w-4" />
@@ -1097,7 +1095,7 @@
 														type="button"
 														disabled={deletingVideoId === v.id}
 														onclick={() => deleteVideo(v.id, v.title)}
-														class="rounded-lg p-1.5 text-destructive/80 hover:bg-destructive/10 hover:text-destructive transition-colors"
+														class="rounded-[6px] p-1.5 text-destructive/80 hover:bg-destructive/10 hover:text-destructive transition-colors"
 														title="Delete Video"
 													>
 														{#if deletingVideoId === v.id}
@@ -1123,7 +1121,7 @@
 									size="sm"
 									disabled={videoPage <= 1}
 									onclick={() => (videoPage = Math.max(1, videoPage - 1))}
-									class="rounded-lg text-xs"
+									class="rounded-[6px] text-xs"
 								>
 									Previous
 								</Button>
@@ -1132,7 +1130,7 @@
 									size="sm"
 									disabled={videoPage >= (videosQuery.data.totalPages || 1)}
 									onclick={() => (videoPage = videoPage + 1)}
-									class="rounded-lg text-xs"
+									class="rounded-[6px] text-xs"
 								>
 									Next
 								</Button>
@@ -1147,7 +1145,7 @@
 		{#if activeTab === 'users'}
 			<div class="space-y-4">
 				<!-- Search -->
-				<div class="flex items-center gap-3 rounded-2xl border border-border/80 bg-card p-4 shadow-sm">
+				<div class="flex items-center gap-3 rounded-[6px] border border-border/80 bg-card p-4">
 					<div class="relative flex-1">
 						<Search class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
 						<input
@@ -1155,17 +1153,17 @@
 							value={userSearch}
 							oninput={handleUserSearchInput}
 							placeholder="Search users by username or email address..."
-							class="w-full rounded-xl border border-border bg-background py-2 pr-4 pl-9 text-sm focus:ring-2 focus:ring-primary/20 focus:outline-none"
+							class="w-full rounded-[6px] border border-border bg-background py-2 pr-4 pl-9 text-sm focus:ring-2 focus:ring-primary/20 focus:outline-none"
 						/>
 					</div>
 				</div>
 
 				<!-- Users Table -->
-				<div class="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm">
+				<div class="overflow-hidden rounded-[6px] border border-border/80 bg-card">
 					{#if usersQuery.isPending}
 						<div class="p-8 space-y-3">
 							{#each Array(5) as _}
-								<Skeleton class="h-14 w-full rounded-xl" />
+								<Skeleton class="h-14 w-full rounded-[6px]" />
 							{/each}
 						</div>
 					{:else if usersQuery.data?.users?.length === 0}
@@ -1176,7 +1174,7 @@
 					{:else if usersQuery.data}
 						<div class="overflow-x-auto">
 							<table class="w-full text-left text-xs">
-								<thead class="border-b bg-muted/40 font-bold uppercase tracking-wider text-muted-foreground">
+								<thead class="border-b bg-muted/40 font-semibold text-muted-foreground">
 									<tr>
 										<th class="p-3.5">User</th>
 										<th class="p-3.5">Email</th>
@@ -1199,7 +1197,7 @@
 														alt=""
 														class="h-7 w-7 rounded-full object-cover bg-muted"
 													/>
-													<span class="font-bold text-foreground">{u.username}</span>
+													<span class="font-semibold text-foreground">{u.username}</span>
 												</div>
 											</td>
 
@@ -1211,11 +1209,11 @@
 											<!-- Admin Status -->
 											<td class="p-3.5 whitespace-nowrap">
 												{#if u.isAdmin}
-													<span class="inline-flex items-center gap-1 rounded-full bg-amber-500/15 border border-amber-500/30 px-2.5 py-0.5 text-[10px] font-bold text-amber-500">
+													<span class="inline-flex items-center gap-1 rounded-[6px] bg-amber-500/15 border border-amber-500/30 px-2.5 py-0.5 text-[10px] font-semibold text-amber-500">
 														<Crown class="h-3 w-3" /> Administrator
 													</span>
 												{:else}
-													<span class="inline-flex items-center rounded-full bg-muted px-2.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+													<span class="inline-flex items-center rounded-[6px] bg-muted px-2.5 py-0.5 text-[10px] font-medium text-muted-foreground">
 														Member
 													</span>
 												{/if}
@@ -1224,7 +1222,7 @@
 											<!-- 18+ Access Enabled -->
 											<td class="p-3.5 whitespace-nowrap">
 												{#if u.showAdultContent}
-													<span class="inline-flex items-center gap-1 rounded-full bg-rose-500/15 px-2 py-0.5 text-[10px] font-bold text-rose-500">
+													<span class="inline-flex items-center gap-1 rounded-[6px] bg-rose-500/15 px-2 py-0.5 text-[10px] font-semibold text-rose-500">
 														18+ Enabled
 													</span>
 												{:else}
@@ -1256,7 +1254,7 @@
 														size="sm"
 														disabled={updatingUserId === u.id || u.id === userState.user?.id}
 														onclick={() => toggleUserAdmin(u.id, u.isAdmin, u.username)}
-														class="rounded-lg text-[10px] h-7 px-2 font-semibold {u.isAdmin ? 'text-destructive hover:bg-destructive/10' : 'text-amber-500 hover:bg-amber-500/10'}"
+														class="rounded-[6px] text-[10px] h-7 px-2 font-semibold {u.isAdmin ? 'text-destructive hover:bg-destructive/10' : 'text-amber-500 hover:bg-amber-500/10'}"
 													>
 														{#if updatingUserId === u.id}
 															<Loader2 class="h-3 w-3 animate-spin" />
@@ -1271,7 +1269,7 @@
 													<a
 														href="/profile/{u.username}"
 														target="_blank"
-														class="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+														class="rounded-[6px] p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
 														title="View Profile"
 													>
 														<ExternalLink class="h-4 w-4" />
@@ -1282,7 +1280,7 @@
 														type="button"
 														disabled={deletingUserId === u.id || u.id === userState.user?.id}
 														onclick={() => deleteUser(u.id, u.username)}
-														class="rounded-lg p-1.5 text-destructive/80 hover:bg-destructive/10 hover:text-destructive transition-colors disabled:opacity-30"
+														class="rounded-[6px] p-1.5 text-destructive/80 hover:bg-destructive/10 hover:text-destructive transition-colors disabled:opacity-30"
 														title="Delete User Account"
 													>
 														{#if deletingUserId === u.id}
@@ -1308,7 +1306,7 @@
 									size="sm"
 									disabled={userPage <= 1}
 									onclick={() => (userPage = Math.max(1, userPage - 1))}
-									class="rounded-lg text-xs"
+									class="rounded-[6px] text-xs"
 								>
 									Previous
 								</Button>
@@ -1317,7 +1315,7 @@
 									size="sm"
 									disabled={userPage >= (usersQuery.data.totalPages || 1)}
 									onclick={() => (userPage = userPage + 1)}
-									class="rounded-lg text-xs"
+									class="rounded-[6px] text-xs"
 								>
 									Next
 								</Button>
@@ -1332,25 +1330,25 @@
 		{#if activeTab === 'operations'}
 			<div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
 				<!-- Streamtape Renewal Operations -->
-				<div class="rounded-3xl border border-border/80 bg-card p-6 shadow-sm space-y-5">
+				<div class="rounded-[6px] border border-border/80 bg-card p-6 space-y-5">
 					<div class="flex items-center gap-3">
-						<div class="rounded-2xl bg-amber-500/15 p-2.5 text-amber-500">
+						<div class="rounded-[6px] bg-amber-500/15 p-2.5 text-amber-500">
 							<RefreshCw class="h-6 w-6" />
 						</div>
 						<div>
-							<h2 class="text-base font-bold text-foreground">Streamtape 28-Day Remote Renewal</h2>
+							<h2 class="text-base font-semibold text-foreground">Streamtape 28-Day Remote Renewal</h2>
 							<p class="text-xs text-muted-foreground">
 								Clones files upstream on Streamtape to reset their 30-day inactivity timer and preserve them indefinitely.
 							</p>
 						</div>
 					</div>
 
-					<div class="rounded-2xl border border-border/60 bg-muted/20 p-4 space-y-3">
+					<div class="rounded-[6px] border border-border/60 bg-muted/20 p-4 space-y-3">
 						<div class="flex items-center justify-between text-xs font-semibold">
 							<span>Expiration Threshold (Days)</span>
 							<select
 								bind:value={refreshDaysThreshold}
-								class="rounded-lg border border-border bg-background px-2.5 py-1 text-xs"
+								class="rounded-[6px] border border-border bg-background px-2.5 py-1 text-xs"
 							>
 								<option value={7}>7 Days (Aggressive)</option>
 								<option value={14}>14 Days (Standard)</option>
@@ -1362,7 +1360,7 @@
 							<span>Batch Size Limit</span>
 							<select
 								bind:value={refreshBatchLimit}
-								class="rounded-lg border border-border bg-background px-2.5 py-1 text-xs"
+								class="rounded-[6px] border border-border bg-background px-2.5 py-1 text-xs"
 							>
 								<option value={10}>10 Videos</option>
 								<option value={25}>25 Videos</option>
@@ -1373,7 +1371,7 @@
 						<Button
 							onclick={runRefreshCycle}
 							disabled={isRunningRefreshCycle}
-							class="w-full rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs"
+							class="w-full rounded-[6px] bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs"
 						>
 							{#if isRunningRefreshCycle}
 								<Loader2 class="mr-2 h-4 w-4 animate-spin" />
@@ -1387,8 +1385,8 @@
 
 					<!-- Execution Output Box -->
 					<div class="space-y-1.5">
-						<span class="text-xs font-bold text-muted-foreground uppercase tracking-wider">Operation Log</span>
-						<div class="max-h-48 overflow-y-auto rounded-xl border border-border bg-black/80 p-3 font-mono text-[11px] text-zinc-300 space-y-1">
+						<span class="text-xs font-semibold text-muted-foreground">Operation Log</span>
+						<div class="max-h-48 overflow-y-auto rounded-[6px] border border-border bg-black/80 p-3 font-mono text-[11px] text-zinc-300 space-y-1">
 							{#if refreshCycleLogs.length === 0}
 								<span class="text-zinc-600 italic">No cycle runs recorded in this session.</span>
 							{:else}
@@ -1401,13 +1399,13 @@
 				</div>
 
 				<!-- Cache & Diagnostic Controls -->
-				<div class="rounded-3xl border border-border/80 bg-card p-6 shadow-sm space-y-5">
+				<div class="rounded-[6px] border border-border/80 bg-card p-6 space-y-5">
 					<div class="flex items-center gap-3">
-						<div class="rounded-2xl bg-blue-500/15 p-2.5 text-blue-500">
+						<div class="rounded-[6px] bg-blue-500/15 p-2.5 text-blue-500">
 							<Server class="h-6 w-6" />
 						</div>
 						<div>
-							<h2 class="text-base font-bold text-foreground">Cache & Infrastructure</h2>
+							<h2 class="text-base font-semibold text-foreground">Cache & Infrastructure</h2>
 							<p class="text-xs text-muted-foreground">
 								Flush Valkey/Redis cache keys and view connected cloud microservice status.
 							</p>
@@ -1416,9 +1414,9 @@
 
 					<div class="space-y-3">
 						<!-- Valkey Cache Flush -->
-						<div class="flex items-center justify-between rounded-2xl border border-border/60 bg-muted/20 p-4">
+						<div class="flex items-center justify-between rounded-[6px] border border-border/60 bg-muted/20 p-4">
 							<div class="space-y-0.5">
-								<p class="text-xs font-bold text-foreground">API Microcache (Valkey)</p>
+								<p class="text-xs font-semibold text-foreground">API Microcache (Valkey)</p>
 								<p class="text-[11px] text-muted-foreground">Flushes search and feed query responses.</p>
 							</div>
 							<Button
@@ -1426,7 +1424,7 @@
 								size="sm"
 								onclick={flushApiCache}
 								disabled={isFlushingCache}
-								class="rounded-xl text-xs font-semibold"
+								class="rounded-[6px] text-xs font-semibold"
 							>
 								{#if isFlushingCache}
 									<Loader2 class="mr-1.5 h-3.5 w-3.5 animate-spin" />
@@ -1438,23 +1436,23 @@
 						</div>
 
 						<!-- OpenSearch Status -->
-						<div class="flex items-center justify-between rounded-2xl border border-border/60 bg-muted/20 p-4">
+						<div class="flex items-center justify-between rounded-[6px] border border-border/60 bg-muted/20 p-4">
 							<div class="space-y-0.5">
-								<p class="text-xs font-bold text-foreground">OpenSearch Search Cluster</p>
+								<p class="text-xs font-semibold text-foreground">OpenSearch Search Cluster</p>
 								<p class="text-[11px] text-muted-foreground">Fuzzy typo-tolerant full-text search indexing.</p>
 							</div>
-							<span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-bold text-emerald-400">
+							<span class="inline-flex items-center gap-1.5 rounded-[6px] bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-400">
 								<span class="h-2 w-2 rounded-full bg-emerald-400"></span> Active
 							</span>
 						</div>
 
 						<!-- PostgreSQL Database Status -->
-						<div class="flex items-center justify-between rounded-2xl border border-border/60 bg-muted/20 p-4">
+						<div class="flex items-center justify-between rounded-[6px] border border-border/60 bg-muted/20 p-4">
 							<div class="space-y-0.5">
-								<p class="text-xs font-bold text-foreground">PostgreSQL (Aiven Cloud)</p>
+								<p class="text-xs font-semibold text-foreground">PostgreSQL (Aiven Cloud)</p>
 								<p class="text-[11px] text-muted-foreground">Trigram fuzzy index + relational persistence.</p>
 							</div>
-							<span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-bold text-emerald-400">
+							<span class="inline-flex items-center gap-1.5 rounded-[6px] bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-400">
 								<span class="h-2 w-2 rounded-full bg-emerald-400"></span> Connected
 							</span>
 						</div>
@@ -1465,16 +1463,16 @@
 			<!-- Forager MongoDB Sync Worker -->
 			{#if true}
 				{@const fg = foragerQuery.data}
-				<div class="mt-6 rounded-3xl border border-border/80 bg-card p-6 shadow-sm space-y-5">
+				<div class="mt-6 rounded-[6px] border border-border/80 bg-card p-6 space-y-5">
 					<div class="flex flex-wrap items-start justify-between gap-4">
 						<div class="flex items-center gap-3">
-							<div class="rounded-2xl bg-emerald-500/15 p-2.5 text-emerald-500">
+							<div class="rounded-[6px] bg-emerald-500/15 p-2.5 text-emerald-500">
 								<Database class="h-6 w-6" />
 							</div>
 							<div>
 								<div class="flex items-center gap-2">
-									<h2 class="text-base font-bold text-foreground">Forager — MongoDB Sync Worker</h2>
-									<span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide {foragerPhaseBadge(fg?.phase)}">
+									<h2 class="text-base font-semibold text-foreground">Forager — MongoDB Sync Worker</h2>
+									<span class="inline-flex items-center gap-1.5 rounded-[6px] px-2.5 py-0.5 text-[11px] font-semibold tracking-wide {foragerPhaseBadge(fg?.phase)}">
 										{#if fg?.running}
 											<Loader2 class="h-3 w-3 animate-spin" />
 										{/if}
@@ -1496,7 +1494,7 @@
 								size="sm"
 								onclick={() => foragerAction('run')}
 								disabled={isForagerAction || !fg?.enabled || fg?.running || fg?.paused}
-								class="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
+								class="rounded-[6px] bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
 							>
 								<Play class="mr-1.5 h-3.5 w-3.5" />
 								Run Now
@@ -1506,7 +1504,7 @@
 								variant="outline"
 								onclick={() => foragerAction('stop')}
 								disabled={isForagerAction || !fg?.running}
-								class="rounded-xl text-xs font-semibold"
+								class="rounded-[6px] text-xs font-semibold"
 							>
 								<Square class="mr-1.5 h-3.5 w-3.5" />
 								Stop Cycle
@@ -1516,7 +1514,7 @@
 								variant="outline"
 								onclick={() => foragerAction('pause', { paused: !fg?.paused })}
 								disabled={isForagerAction || !fg?.enabled}
-								class="rounded-xl text-xs font-semibold"
+								class="rounded-[6px] text-xs font-semibold"
 							>
 								{#if fg?.paused}
 									<Play class="mr-1.5 h-3.5 w-3.5 text-emerald-500" />
@@ -1530,13 +1528,13 @@
 					</div>
 
 					{#if fg && !fg.enabled}
-						<div class="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-300">
+						<div class="rounded-[6px] border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-300">
 							MONGO_URI is not configured on the backend. Set it and restart to enable Forager.
 						</div>
 					{/if}
 
 					{#if fg?.progress}
-						<div class="rounded-2xl border border-border/60 bg-muted/20 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+						<div class="rounded-[6px] border border-border/60 bg-muted/20 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
 							<span class="font-semibold text-foreground">
 								Uploading {fg.progress.processed} / {fg.progress.total}
 							</span>
@@ -1549,43 +1547,43 @@
 					{/if}
 
 					{#if fg?.lastError}
-						<div class="rounded-2xl border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">
+						<div class="rounded-[6px] border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">
 							Last error: {fg.lastError}
 						</div>
 					{/if}
 
 					<div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-						<div class="rounded-2xl border border-border/60 bg-muted/20 p-3">
+						<div class="rounded-[6px] border border-border/60 bg-muted/20 p-3">
 							<p class="text-[11px] text-muted-foreground">Last Run</p>
-							<p class="mt-0.5 text-xs font-bold text-foreground">
+							<p class="mt-0.5 text-xs font-semibold text-foreground">
 								{fg?.lastFinishedAt ? formatDateTime(fg.lastFinishedAt) : fg?.lastStartedAt ? formatDateTime(fg.lastStartedAt) : 'Never'}
 							</p>
 						</div>
-						<div class="rounded-2xl border border-border/60 bg-muted/20 p-3">
+						<div class="rounded-[6px] border border-border/60 bg-muted/20 p-3">
 							<p class="text-[11px] text-muted-foreground">Next Run</p>
-							<p class="mt-0.5 text-xs font-bold text-foreground">
+							<p class="mt-0.5 text-xs font-semibold text-foreground">
 								{fg?.nextRunAt ? formatDateTime(fg.nextRunAt) : fg?.running ? 'Running now' : '—'}
 							</p>
 						</div>
-						<div class="rounded-2xl border border-border/60 bg-muted/20 p-3">
+						<div class="rounded-[6px] border border-border/60 bg-muted/20 p-3">
 							<p class="text-[11px] text-muted-foreground">Platform Unique</p>
-							<p class="mt-0.5 text-sm font-bold text-foreground">{formatNumber(fg?.lastCycle?.platformUnique)}</p>
+							<p class="mt-0.5 text-sm font-semibold text-foreground">{formatNumber(fg?.lastCycle?.platformUnique)}</p>
 						</div>
-						<div class="rounded-2xl border border-border/60 bg-muted/20 p-3">
+						<div class="rounded-[6px] border border-border/60 bg-muted/20 p-3">
 							<p class="text-[11px] text-muted-foreground">Scanned / Pending</p>
-							<p class="mt-0.5 text-sm font-bold text-foreground">
+							<p class="mt-0.5 text-sm font-semibold text-foreground">
 								{formatNumber(fg?.lastCycle?.scannedLinks)} / {formatNumber(fg?.lastCycle?.pendingTitles)}
 							</p>
 						</div>
-						<div class="rounded-2xl border border-border/60 bg-muted/20 p-3">
+						<div class="rounded-[6px] border border-border/60 bg-muted/20 p-3">
 							<p class="text-[11px] text-muted-foreground">Uploaded / Skipped</p>
-							<p class="mt-0.5 text-sm font-bold text-emerald-400">
+							<p class="mt-0.5 text-sm font-semibold text-emerald-400">
 								{formatNumber(fg?.lastCycle?.uploaded)} <span class="text-muted-foreground">/ {formatNumber(fg?.lastCycle?.skipped)}</span>
 							</p>
 						</div>
-						<div class="rounded-2xl border border-border/60 bg-muted/20 p-3">
+						<div class="rounded-[6px] border border-border/60 bg-muted/20 p-3">
 							<p class="text-[11px] text-muted-foreground">Failed / Reconciled</p>
-							<p class="mt-0.5 text-sm font-bold {fg?.lastCycle?.failed ? 'text-destructive' : 'text-foreground'}">
+							<p class="mt-0.5 text-sm font-semibold {fg?.lastCycle?.failed ? 'text-destructive' : 'text-foreground'}">
 								{formatNumber(fg?.lastCycle?.failed)}
 								<span class="text-[11px] font-normal text-muted-foreground">
 									(+{fg?.lastCycle?.reconciledInserted ?? 0}/-{fg?.lastCycle?.reconciledDeleted ?? 0})
@@ -1597,12 +1595,12 @@
 			{/if}
 
 			<!-- Danger Zone: Wipe All Data -->
-			<div class="mt-6 rounded-3xl border border-destructive/40 bg-destructive/5 p-6 shadow-xl">
+			<div class="mt-6 rounded-[6px] border border-destructive/40 bg-destructive/5 p-6">
 				<div class="mb-4 flex items-start justify-between gap-4">
 					<div class="space-y-1">
 						<div class="flex items-center gap-2 text-destructive">
 							<AlertOctagon class="h-5 w-5" />
-							<h3 class="text-base font-bold">Danger Zone — Erase All Service Data</h3>
+							<h3 class="text-base font-semibold">Danger Zone — Erase All Service Data</h3>
 						</div>
 						<p class="text-xs text-muted-foreground">
 							Clears records from Kafka, PostgreSQL, OpenSearch, and Valkey in place. Schemas, index mappings, and Kafka topics are preserved. External Streamtape / FreeImage files are untouched.
@@ -1626,13 +1624,13 @@
 							placeholder="Type WIPE_ALL_DATA to confirm"
 							bind:value={wipeConfirmText}
 							disabled={isWipingAll}
-							class="max-w-xs rounded-xl border-destructive/40 bg-background font-mono text-xs"
+							class="max-w-xs rounded-[6px] border-destructive/40 bg-background font-mono text-xs"
 						/>
 						<Button
 							variant="destructive"
 							onclick={wipeAllData}
 							disabled={isWipingAll || wipeConfirmText.trim() !== 'WIPE_ALL_DATA'}
-							class="rounded-xl text-xs font-bold"
+							class="rounded-[6px] text-xs font-semibold"
 						>
 							{#if isWipingAll}
 								<Loader2 class="mr-1.5 h-3.5 w-3.5 animate-spin" />
@@ -1648,9 +1646,9 @@
 						<div class="grid grid-cols-2 gap-2 pt-2 sm:grid-cols-4">
 							{#each Object.entries(wipeReport.services) as [name, info]}
 								{@const svc = info as { status: string; partitionsCleared?: number; docsDeleted?: number; error?: string }}
-								<div class="rounded-xl border border-border/60 bg-background/70 p-3 text-xs">
+								<div class="rounded-[6px] border border-border/60 bg-background/70 p-3 text-xs">
 									<div class="flex items-center justify-between">
-										<span class="font-bold capitalize">{name}</span>
+										<span class="font-semibold capitalize">{name}</span>
 										<span class="font-semibold {svc.status === 'ok' ? 'text-emerald-400' : svc.status === 'error' ? 'text-destructive' : 'text-muted-foreground'}">
 											{svc.status}
 										</span>
@@ -1675,17 +1673,17 @@
 			<div class="space-y-6">
 				<!-- Threat & Posture Header Banner -->
 				<div
-					class="relative overflow-hidden rounded-3xl border p-6 shadow-xl transition-all duration-300 md:p-8 {countActiveKillSwitches(killSwitchesQuery.data) > 0 ? 'border-destructive/40 bg-gradient-to-r from-destructive/15 via-background to-amber-500/10' : 'border-emerald-500/30 bg-gradient-to-r from-emerald-500/10 via-background to-cyan-500/10'}"
+					class="relative overflow-hidden rounded-[6px] border p-6 transition-all duration-150 md:p-8 {countActiveKillSwitches(killSwitchesQuery.data) > 0 ? 'border-destructive/40 bg-[var(--surface)]' : 'border-emerald-500/30 bg-[var(--surface)]'}"
 				>
 					<div class="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
 						<div class="space-y-2">
 							<div
-								class="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-black tracking-wider uppercase {countActiveKillSwitches(killSwitchesQuery.data) > 0 ? 'border-destructive/40 bg-destructive/20 text-destructive animate-pulse' : 'border-emerald-500/40 bg-emerald-500/15 text-emerald-400'}"
+								class="inline-flex items-center gap-2 rounded-[6px] border px-3 py-1 text-xs font-semibold {countActiveKillSwitches(killSwitchesQuery.data) > 0 ? 'border-destructive/40 bg-destructive/20 text-destructive' : 'border-emerald-500/40 bg-emerald-500/15 text-emerald-400'}"
 							>
 								<Zap class="h-3.5 w-3.5" />
 								<span>{countActiveKillSwitches(killSwitchesQuery.data) > 0 ? 'Emergency Lockdown State' : 'Normal Operational Posture'}</span>
 							</div>
-							<h2 class="text-2xl font-black tracking-tight text-foreground md:text-3xl">
+							<h2 class="text-2xl font-semibold tracking-tight text-foreground md:text-3xl">
 								System Kill Switches & Superpowers
 							</h2>
 							<p class="max-w-2xl text-xs text-muted-foreground leading-relaxed md:text-sm">
@@ -1700,7 +1698,7 @@
 								size="sm"
 								disabled={isBulkOperating || countActiveKillSwitches(killSwitchesQuery.data) === 0}
 								onclick={() => bulkSetKillSwitches(false)}
-								class="rounded-xl border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/15 text-xs font-bold gap-2"
+								class="rounded-[6px] border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/15 text-xs font-semibold gap-2"
 							>
 								{#if isBulkOperating}
 									<Loader2 class="h-3.5 w-3.5 animate-spin" />
@@ -1714,7 +1712,7 @@
 								size="sm"
 								disabled={isBulkOperating}
 								onclick={() => bulkSetKillSwitches(true)}
-								class="rounded-xl text-xs font-bold gap-2 shadow-lg shadow-destructive/20"
+								class="rounded-[6px] text-xs font-semibold gap-2"
 							>
 								{#if isBulkOperating}
 									<Loader2 class="h-3.5 w-3.5 animate-spin" />
@@ -1731,17 +1729,17 @@
 				{#if killSwitchesQuery.isPending}
 					<div class="grid grid-cols-1 gap-6 md:grid-cols-2">
 						{#each Array(4) as _}
-							<Skeleton class="h-64 rounded-3xl" />
+							<Skeleton class="h-64 rounded-[6px]" />
 						{/each}
 					</div>
 				{:else if killSwitchesQuery.isError}
-					<div class="rounded-3xl border border-destructive/30 bg-destructive/10 p-6 text-center">
+					<div class="rounded-[6px] border border-destructive/30 bg-destructive/10 p-6 text-center">
 						<AlertTriangle class="mx-auto h-8 w-8 text-destructive mb-2" />
-						<p class="text-sm font-bold text-destructive">Failed to load system kill switches</p>
+						<p class="text-sm font-semibold text-destructive">Failed to load system kill switches</p>
 						<Button
 							variant="outline"
 							size="sm"
-							class="mt-3 rounded-full text-xs"
+							class="mt-3 rounded-[6px] text-xs"
 							onclick={() => killSwitchesQuery.refetch()}
 						>
 							Retry
@@ -1751,21 +1749,21 @@
 					<div class="grid grid-cols-1 gap-6 md:grid-cols-2">
 						<!-- Switch 1: Platform Maintenance Mode -->
 						<div
-							class="relative overflow-hidden rounded-3xl border p-6 shadow-md transition-all duration-300 {isMaintenanceActive ? 'border-destructive/60 bg-destructive/10 shadow-destructive/10' : 'border-border/80 bg-card'}"
+							class="relative overflow-hidden rounded-[6px] border p-6 transition-all duration-150 {isMaintenanceActive ? 'border-destructive/60 bg-destructive/10' : 'border-border/80 bg-card'}"
 						>
 							<div class="flex items-start justify-between gap-4">
 								<div class="flex items-center gap-3.5">
-									<div class="rounded-2xl p-3 {isMaintenanceActive ? 'bg-destructive/20 text-destructive' : 'bg-muted text-muted-foreground'}">
+									<div class="rounded-[6px] p-3 {isMaintenanceActive ? 'bg-destructive/20 text-destructive' : 'bg-muted text-muted-foreground'}">
 										<Power class="h-6 w-6" />
 									</div>
 									<div>
 										<div class="flex items-center gap-2">
-											<h3 class="text-base font-bold text-foreground">Platform Maintenance Mode</h3>
-											<span class="rounded-full px-2 py-0.5 text-[10px] font-black uppercase tracking-wider {isMaintenanceActive ? 'bg-destructive/30 text-destructive border border-destructive/50 animate-pulse' : 'bg-muted text-muted-foreground'}">
+											<h3 class="text-base font-semibold text-foreground">Platform Maintenance Mode</h3>
+											<span class="rounded-[6px] px-2 py-0.5 text-[10px] font-semibold {isMaintenanceActive ? 'bg-destructive/30 text-destructive border border-destructive/50' : 'bg-muted text-muted-foreground'}">
 												{isMaintenanceActive ? 'Armed (503)' : 'Standby'}
 											</span>
 										</div>
-										<p class="text-xs text-muted-foreground">Key: <code class="text-[11px] font-mono text-primary font-bold">maintenance_mode</code></p>
+										<p class="text-xs text-muted-foreground">Key: <code class="text-[11px] font-mono text-primary font-semibold">maintenance_mode</code></p>
 									</div>
 								</div>
 
@@ -1776,13 +1774,13 @@
 									aria-checked={isMaintenanceActive}
 									disabled={togglingKey === 'maintenance_mode'}
 									onclick={() => toggleKillSwitch('maintenance_mode', isMaintenanceActive)}
-									class="relative inline-flex h-8 w-16 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-destructive focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 {isMaintenanceActive ? 'bg-destructive shadow-md shadow-destructive/40' : 'bg-muted-foreground/30'}"
+									class="relative inline-flex h-8 w-16 shrink-0 cursor-pointer items-center rounded-[6px] border-2 border-transparent transition-colors duration-150 ease-in-out focus:outline-none focus:ring-2 focus:ring-destructive focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 {isMaintenanceActive ? 'bg-destructive' : 'bg-muted-foreground/30'}"
 								>
 									{#if togglingKey === 'maintenance_mode'}
 										<Loader2 class="mx-auto h-4 w-4 animate-spin text-foreground" />
 									{:else}
 										<span
-											class="pointer-events-none inline-block h-6 w-6 transform rounded-full bg-background shadow-lg ring-0 transition duration-200 ease-in-out {isMaintenanceActive ? 'translate-x-8 bg-destructive-foreground' : 'translate-x-1'}"
+											class="pointer-events-none inline-block h-6 w-6 transform rounded-[6px] bg-background ring-0 transition duration-150 ease-in-out {isMaintenanceActive ? 'translate-x-8 bg-destructive-foreground' : 'translate-x-1'}"
 										></span>
 									{/if}
 								</button>
@@ -1792,10 +1790,10 @@
 								Halts all non-admin mutation requests (POST/PUT/DELETE/PATCH) across the entire platform with an instant HTTP 503 Service Unavailable. Admin accounts retain full unrestricted access.
 							</p>
 
-							<div class="mt-5 space-y-2 rounded-2xl border border-border/50 bg-background/50 p-3.5 text-[11px]">
+							<div class="mt-5 space-y-2 rounded-[6px] border border-border/50 bg-background/50 p-3.5 text-[11px]">
 								<div class="flex items-center justify-between">
 									<span class="text-muted-foreground font-medium">Impact Severity:</span>
-									<span class="font-bold text-destructive">CRITICAL • Platform-wide</span>
+									<span class="font-semibold text-destructive">CRITICAL • Platform-wide</span>
 								</div>
 								<div class="flex items-center justify-between">
 									<span class="text-muted-foreground font-medium">Enforcement Layer:</span>
@@ -1810,21 +1808,21 @@
 
 						<!-- Switch 2: Emergency Upload Freeze -->
 						<div
-							class="relative overflow-hidden rounded-3xl border p-6 shadow-md transition-all duration-300 {isUploadsActive ? 'border-amber-500/60 bg-amber-500/10 shadow-amber-500/10' : 'border-border/80 bg-card'}"
+							class="relative overflow-hidden rounded-[6px] border p-6 transition-all duration-150 {isUploadsActive ? 'border-amber-500/60 bg-amber-500/10 shadow-amber-500/10' : 'border-border/80 bg-card'}"
 						>
 							<div class="flex items-start justify-between gap-4">
 								<div class="flex items-center gap-3.5">
-									<div class="rounded-2xl p-3 {isUploadsActive ? 'bg-amber-500/20 text-amber-500' : 'bg-muted text-muted-foreground'}">
+									<div class="rounded-[6px] p-3 {isUploadsActive ? 'bg-amber-500/20 text-amber-500' : 'bg-muted text-muted-foreground'}">
 										<Upload class="h-6 w-6" />
 									</div>
 									<div>
 										<div class="flex items-center gap-2">
-											<h3 class="text-base font-bold text-foreground">Emergency Upload Freeze</h3>
-											<span class="rounded-full px-2 py-0.5 text-[10px] font-black uppercase tracking-wider {isUploadsActive ? 'bg-amber-500/30 text-amber-500 border border-amber-500/50 animate-pulse' : 'bg-muted text-muted-foreground'}">
+											<h3 class="text-base font-semibold text-foreground">Emergency Upload Freeze</h3>
+											<span class="rounded-[6px] px-2 py-0.5 text-[10px] font-semibold {isUploadsActive ? 'bg-amber-500/30 text-amber-500 border border-amber-500/50' : 'bg-muted text-muted-foreground'}">
 												{isUploadsActive ? 'Frozen' : 'Normal'}
 											</span>
 										</div>
-										<p class="text-xs text-muted-foreground">Key: <code class="text-[11px] font-mono text-primary font-bold">freeze_uploads</code></p>
+										<p class="text-xs text-muted-foreground">Key: <code class="text-[11px] font-mono text-primary font-semibold">freeze_uploads</code></p>
 									</div>
 								</div>
 
@@ -1835,13 +1833,13 @@
 									aria-checked={isUploadsActive}
 									disabled={togglingKey === 'freeze_uploads'}
 									onclick={() => toggleKillSwitch('freeze_uploads', isUploadsActive)}
-									class="relative inline-flex h-8 w-16 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-amber-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 {isUploadsActive ? 'bg-amber-500 shadow-md shadow-amber-500/40' : 'bg-muted-foreground/30'}"
+									class="relative inline-flex h-8 w-16 shrink-0 cursor-pointer items-center rounded-[6px] border-2 border-transparent transition-colors duration-150 ease-in-out focus:outline-none focus:ring-2 focus:ring-amber-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 {isUploadsActive ? 'bg-amber-500 shadow-amber-500/40' : 'bg-muted-foreground/30'}"
 								>
 									{#if togglingKey === 'freeze_uploads'}
 										<Loader2 class="mx-auto h-4 w-4 animate-spin text-foreground" />
 									{:else}
 										<span
-											class="pointer-events-none inline-block h-6 w-6 transform rounded-full bg-background shadow-lg ring-0 transition duration-200 ease-in-out {isUploadsActive ? 'translate-x-8 bg-amber-950' : 'translate-x-1'}"
+											class="pointer-events-none inline-block h-6 w-6 transform rounded-[6px] bg-background ring-0 transition duration-150 ease-in-out {isUploadsActive ? 'translate-x-8 bg-amber-950' : 'translate-x-1'}"
 										></span>
 									{/if}
 								</button>
@@ -1851,10 +1849,10 @@
 								Blocks all chunk-based video uploads, remote URL upload ingestions, and background upload workers immediately. Protects disk space and Streamtape quotas during floods.
 							</p>
 
-							<div class="mt-5 space-y-2 rounded-2xl border border-border/50 bg-background/50 p-3.5 text-[11px]">
+							<div class="mt-5 space-y-2 rounded-[6px] border border-border/50 bg-background/50 p-3.5 text-[11px]">
 								<div class="flex items-center justify-between">
 									<span class="text-muted-foreground font-medium">Impact Severity:</span>
-									<span class="font-bold text-amber-400">HIGH • Storage & Ingestion</span>
+									<span class="font-semibold text-amber-400">HIGH • Storage & Ingestion</span>
 								</div>
 								<div class="flex items-center justify-between">
 									<span class="text-muted-foreground font-medium">Enforcement Layer:</span>
@@ -1869,21 +1867,21 @@
 
 						<!-- Switch: Emergency Playback Freeze (Content Blackout) -->
 						<div
-							class="relative overflow-hidden rounded-3xl border p-6 shadow-md transition-all duration-300 {isStreamingActive ? 'border-rose-600/60 bg-rose-600/10 shadow-rose-600/10' : 'border-border/80 bg-card'}"
+							class="relative overflow-hidden rounded-[6px] border p-6 transition-all duration-150 {isStreamingActive ? 'border-rose-600/60 bg-rose-600/10 shadow-rose-600/10' : 'border-border/80 bg-card'}"
 						>
 							<div class="flex items-start justify-between gap-4">
 								<div class="flex items-center gap-3.5">
-									<div class="rounded-2xl p-3 {isStreamingActive ? 'bg-rose-600/20 text-rose-500' : 'bg-muted text-muted-foreground'}">
+									<div class="rounded-[6px] p-3 {isStreamingActive ? 'bg-rose-600/20 text-rose-500' : 'bg-muted text-muted-foreground'}">
 										<Film class="h-6 w-6" />
 									</div>
 									<div>
 										<div class="flex items-center gap-2">
-											<h3 class="text-base font-bold text-foreground">Emergency Playback Freeze</h3>
-											<span class="rounded-full px-2 py-0.5 text-[10px] font-black uppercase tracking-wider {isStreamingActive ? 'bg-rose-600/30 text-rose-400 border border-rose-600/50 animate-pulse' : 'bg-muted text-muted-foreground'}">
+											<h3 class="text-base font-semibold text-foreground">Emergency Playback Freeze</h3>
+											<span class="rounded-[6px] px-2 py-0.5 text-[10px] font-semibold {isStreamingActive ? 'bg-rose-600/30 text-rose-400 border border-rose-600/50' : 'bg-muted text-muted-foreground'}">
 												{isStreamingActive ? 'Blackout Active' : 'Normal'}
 											</span>
 										</div>
-										<p class="text-xs text-muted-foreground">Key: <code class="text-[11px] font-mono text-primary font-bold">freeze_streaming</code></p>
+										<p class="text-xs text-muted-foreground">Key: <code class="text-[11px] font-mono text-primary font-semibold">freeze_streaming</code></p>
 									</div>
 								</div>
 
@@ -1894,13 +1892,13 @@
 									aria-checked={isStreamingActive}
 									disabled={togglingKey === 'freeze_streaming'}
 									onclick={() => toggleKillSwitch('freeze_streaming', isStreamingActive)}
-									class="relative inline-flex h-8 w-16 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-rose-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 {isStreamingActive ? 'bg-rose-600 shadow-md shadow-rose-600/40' : 'bg-muted-foreground/30'}"
+									class="relative inline-flex h-8 w-16 shrink-0 cursor-pointer items-center rounded-[6px] border-2 border-transparent transition-colors duration-150 ease-in-out focus:outline-none focus:ring-2 focus:ring-rose-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 {isStreamingActive ? 'bg-rose-600 shadow-rose-600/40' : 'bg-muted-foreground/30'}"
 								>
 									{#if togglingKey === 'freeze_streaming'}
 										<Loader2 class="mx-auto h-4 w-4 animate-spin text-foreground" />
 									{:else}
 										<span
-											class="pointer-events-none inline-block h-6 w-6 transform rounded-full bg-background shadow-lg ring-0 transition duration-200 ease-in-out {isStreamingActive ? 'translate-x-8 bg-rose-950' : 'translate-x-1'}"
+											class="pointer-events-none inline-block h-6 w-6 transform rounded-[6px] bg-background ring-0 transition duration-150 ease-in-out {isStreamingActive ? 'translate-x-8 bg-rose-950' : 'translate-x-1'}"
 										></span>
 									{/if}
 								</button>
@@ -1910,10 +1908,10 @@
 								Instantly halts all video stream resolution and embedded player delivery platform-wide. Halts CDN bandwidth and prevents viewing during critical emergencies. Admins retain full playback bypass.
 							</p>
 
-							<div class="mt-5 space-y-2 rounded-2xl border border-border/50 bg-background/50 p-3.5 text-[11px]">
+							<div class="mt-5 space-y-2 rounded-[6px] border border-border/50 bg-background/50 p-3.5 text-[11px]">
 								<div class="flex items-center justify-between">
 									<span class="text-muted-foreground font-medium">Impact Severity:</span>
-									<span class="font-bold text-rose-500">CRITICAL • Playback & CDN Stream</span>
+									<span class="font-semibold text-rose-500">CRITICAL • Playback & CDN Stream</span>
 								</div>
 								<div class="flex items-center justify-between">
 									<span class="text-muted-foreground font-medium">Enforcement Layer:</span>
@@ -1928,21 +1926,21 @@
 
 						<!-- Switch 3: Registration Lockdown -->
 						<div
-							class="relative overflow-hidden rounded-3xl border p-6 shadow-md transition-all duration-300 {isRegistrationActive ? 'border-cyan-500/60 bg-cyan-500/10 shadow-cyan-500/10' : 'border-border/80 bg-card'}"
+							class="relative overflow-hidden rounded-[6px] border p-6 transition-all duration-150 {isRegistrationActive ? 'border-cyan-500/60 bg-cyan-500/10 shadow-cyan-500/10' : 'border-border/80 bg-card'}"
 						>
 							<div class="flex items-start justify-between gap-4">
 								<div class="flex items-center gap-3.5">
-									<div class="rounded-2xl p-3 {isRegistrationActive ? 'bg-cyan-500/20 text-cyan-500' : 'bg-muted text-muted-foreground'}">
+									<div class="rounded-[6px] p-3 {isRegistrationActive ? 'bg-cyan-500/20 text-cyan-500' : 'bg-muted text-muted-foreground'}">
 										<Lock class="h-6 w-6" />
 									</div>
 									<div>
 										<div class="flex items-center gap-2">
-											<h3 class="text-base font-bold text-foreground">Registration Lockdown</h3>
-											<span class="rounded-full px-2 py-0.5 text-[10px] font-black uppercase tracking-wider {isRegistrationActive ? 'bg-cyan-500/30 text-cyan-400 border border-cyan-500/50 animate-pulse' : 'bg-muted text-muted-foreground'}">
+											<h3 class="text-base font-semibold text-foreground">Registration Lockdown</h3>
+											<span class="rounded-[6px] px-2 py-0.5 text-[10px] font-semibold {isRegistrationActive ? 'bg-cyan-500/30 text-cyan-400 border border-cyan-500/50' : 'bg-muted text-muted-foreground'}">
 												{isRegistrationActive ? 'Locked' : 'Open'}
 											</span>
 										</div>
-										<p class="text-xs text-muted-foreground">Key: <code class="text-[11px] font-mono text-primary font-bold">freeze_registration</code></p>
+										<p class="text-xs text-muted-foreground">Key: <code class="text-[11px] font-mono text-primary font-semibold">freeze_registration</code></p>
 									</div>
 								</div>
 
@@ -1953,13 +1951,13 @@
 									aria-checked={isRegistrationActive}
 									disabled={togglingKey === 'freeze_registration'}
 									onclick={() => toggleKillSwitch('freeze_registration', isRegistrationActive)}
-									class="relative inline-flex h-8 w-16 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 {isRegistrationActive ? 'bg-cyan-500 shadow-md shadow-cyan-500/40' : 'bg-muted-foreground/30'}"
+									class="relative inline-flex h-8 w-16 shrink-0 cursor-pointer items-center rounded-[6px] border-2 border-transparent transition-colors duration-150 ease-in-out focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 {isRegistrationActive ? 'bg-cyan-500 shadow-cyan-500/40' : 'bg-muted-foreground/30'}"
 								>
 									{#if togglingKey === 'freeze_registration'}
 										<Loader2 class="mx-auto h-4 w-4 animate-spin text-foreground" />
 									{:else}
 										<span
-											class="pointer-events-none inline-block h-6 w-6 transform rounded-full bg-background shadow-lg ring-0 transition duration-200 ease-in-out {isRegistrationActive ? 'translate-x-8 bg-cyan-950' : 'translate-x-1'}"
+											class="pointer-events-none inline-block h-6 w-6 transform rounded-[6px] bg-background ring-0 transition duration-150 ease-in-out {isRegistrationActive ? 'translate-x-8 bg-cyan-950' : 'translate-x-1'}"
 										></span>
 									{/if}
 								</button>
@@ -1969,10 +1967,10 @@
 								Closes new account registration routes instantly. Existing accounts can continue to log in and authenticate normally without disruption.
 							</p>
 
-							<div class="mt-5 space-y-2 rounded-2xl border border-border/50 bg-background/50 p-3.5 text-[11px]">
+							<div class="mt-5 space-y-2 rounded-[6px] border border-border/50 bg-background/50 p-3.5 text-[11px]">
 								<div class="flex items-center justify-between">
 									<span class="text-muted-foreground font-medium">Impact Severity:</span>
-									<span class="font-bold text-cyan-400">MODERATE • User Onboarding</span>
+									<span class="font-semibold text-cyan-400">MODERATE • User Onboarding</span>
 								</div>
 								<div class="flex items-center justify-between">
 									<span class="text-muted-foreground font-mono text-emerald-400 font-semibold">Valkey Microcache &lt;1ms</span>
@@ -1986,21 +1984,21 @@
 
 						<!-- Switch 4: Commenting Freeze -->
 						<div
-							class="relative overflow-hidden rounded-3xl border p-6 shadow-md transition-all duration-300 {isCommentsActive ? 'border-purple-500/60 bg-purple-500/10 shadow-purple-500/10' : 'border-border/80 bg-card'}"
+							class="relative overflow-hidden rounded-[6px] border p-6 transition-all duration-150 {isCommentsActive ? 'border-purple-500/60 bg-purple-500/10 shadow-purple-500/10' : 'border-border/80 bg-card'}"
 						>
 							<div class="flex items-start justify-between gap-4">
 								<div class="flex items-center gap-3.5">
-									<div class="rounded-2xl p-3 {isCommentsActive ? 'bg-purple-500/20 text-purple-400' : 'bg-muted text-muted-foreground'}">
+									<div class="rounded-[6px] p-3 {isCommentsActive ? 'bg-purple-500/20 text-purple-400' : 'bg-muted text-muted-foreground'}">
 										<MessageSquare class="h-6 w-6" />
 									</div>
 									<div>
 										<div class="flex items-center gap-2">
-											<h3 class="text-base font-bold text-foreground">Commenting Freeze</h3>
-											<span class="rounded-full px-2 py-0.5 text-[10px] font-black uppercase tracking-wider {isCommentsActive ? 'bg-purple-500/30 text-purple-400 border border-purple-500/50 animate-pulse' : 'bg-muted text-muted-foreground'}">
+											<h3 class="text-base font-semibold text-foreground">Commenting Freeze</h3>
+											<span class="rounded-[6px] px-2 py-0.5 text-[10px] font-semibold {isCommentsActive ? 'bg-purple-500/30 text-purple-400 border border-purple-500/50' : 'bg-muted text-muted-foreground'}">
 												{isCommentsActive ? 'Frozen' : 'Active'}
 											</span>
 										</div>
-										<p class="text-xs text-muted-foreground">Key: <code class="text-[11px] font-mono text-primary font-bold">freeze_comments</code></p>
+										<p class="text-xs text-muted-foreground">Key: <code class="text-[11px] font-mono text-primary font-semibold">freeze_comments</code></p>
 									</div>
 								</div>
 
@@ -2011,13 +2009,13 @@
 									aria-checked={isCommentsActive}
 									disabled={togglingKey === 'freeze_comments'}
 									onclick={() => toggleKillSwitch('freeze_comments', isCommentsActive)}
-									class="relative inline-flex h-8 w-16 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-purple-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 {isCommentsActive ? 'bg-purple-500 shadow-md shadow-purple-500/40' : 'bg-muted-foreground/30'}"
+									class="relative inline-flex h-8 w-16 shrink-0 cursor-pointer items-center rounded-[6px] border-2 border-transparent transition-colors duration-150 ease-in-out focus:outline-none focus:ring-2 focus:ring-purple-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 {isCommentsActive ? 'bg-purple-500 shadow-purple-500/40' : 'bg-muted-foreground/30'}"
 								>
 									{#if togglingKey === 'freeze_comments'}
 										<Loader2 class="mx-auto h-4 w-4 animate-spin text-foreground" />
 									{:else}
 										<span
-											class="pointer-events-none inline-block h-6 w-6 transform rounded-full bg-background shadow-lg ring-0 transition duration-200 ease-in-out {isCommentsActive ? 'translate-x-8 bg-purple-950' : 'translate-x-1'}"
+											class="pointer-events-none inline-block h-6 w-6 transform rounded-[6px] bg-background ring-0 transition duration-150 ease-in-out {isCommentsActive ? 'translate-x-8 bg-purple-950' : 'translate-x-1'}"
 										></span>
 									{/if}
 								</button>
@@ -2027,10 +2025,10 @@
 								Temporarily disables adding new comments or replies across all videos. Existing comments remain visible. Used to neutralize bot raids or targeted harassment spikes.
 							</p>
 
-							<div class="mt-5 space-y-2 rounded-2xl border border-border/50 bg-background/50 p-3.5 text-[11px]">
+							<div class="mt-5 space-y-2 rounded-[6px] border border-border/50 bg-background/50 p-3.5 text-[11px]">
 								<div class="flex items-center justify-between">
 									<span class="text-muted-foreground font-medium">Impact Severity:</span>
-									<span class="font-bold text-purple-400">MODERATE • Community Interactivity</span>
+									<span class="font-semibold text-purple-400">MODERATE • Community Interactivity</span>
 								</div>
 								<div class="flex items-center justify-between">
 									<span class="text-muted-foreground font-medium">Enforcement Layer:</span>

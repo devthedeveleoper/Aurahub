@@ -171,213 +171,176 @@
 </script>
 
 <svelte:head>
-	<title>Creator Dashboard - Aurahub</title>
+	<title>Creator dashboard - Aurahub</title>
 </svelte:head>
 
-<div class="mx-auto max-w-6xl space-y-6 px-4 py-4 md:px-6 md:py-6">
-	<div
-		class="flex flex-col justify-between gap-4 border-b border-slate-border/60 pb-4 md:flex-row md:items-end md:border-0 md:pb-0"
-	>
+<div class="space-y-5 pb-8">
+	<div class="flex flex-wrap items-end justify-between gap-3 border-b border-[var(--border)] pb-3">
 		<div>
-			<h1 class="text-2xl font-bold tracking-tight text-soft-ivory md:text-3xl font-serif">Creator Studio</h1>
-			<p class="mt-1 text-xs text-muted-silver md:text-sm">
-				Manage your video catalog, metadata, and visibility settings.
+			<h1 class="text-xl font-semibold text-[var(--text)]">Creator dashboard</h1>
+			<p class="mt-0.5 text-xs text-[var(--text-2)]">
+				Manage your videos, metadata, and visibility.
 			</p>
 		</div>
-		<div class="flex items-center gap-2 md:gap-3">
-			<Button variant="outline" href="/analytics" class="flex-1 md:flex-none rounded-full border-slate-border text-soft-ivory hover:bg-slate-elevated">
-				<BarChart class="mr-2 h-4 w-4 text-aura-lavender" />
+		<div class="flex items-center gap-2">
+			<Button variant="outline" size="sm" href="/analytics">
+				<BarChart class="h-3.5 w-3.5" />
 				Analytics
 			</Button>
-			<Button href="/upload" class="flex-1 md:flex-none rounded-full bg-aura-lavender text-midnight-ink font-bold hover:bg-aura-lavender/90 shadow-md shadow-aura-lavender/20">
-				<Upload class="mr-2 h-4 w-4" />
-				Upload Video
+			<Button size="sm" href="/upload">
+				<Upload class="h-3.5 w-3.5" />
+				Upload video
 			</Button>
 		</div>
 	</div>
 
-	<div class="min-h-[400px]">
+	<div class="min-h-[360px]">
 		{#if dashboardQuery.isPending}
-			<div class="space-y-4">
-				{#each Array(5) as _}
-					<Skeleton class="h-16 w-full rounded-2xl bg-deep-slate/40" />
+			<div class="space-y-2" aria-busy="true">
+				{#each Array(6) as _}
+					<Skeleton class="h-14 w-full" />
 				{/each}
 			</div>
 		{:else if dashboardQuery.isError}
-			<div class="flex flex-col items-center justify-center py-12 text-center">
-				<div class="rounded-2xl border border-destructive/30 bg-destructive/10 p-6 text-destructive">
-					<p>{dashboardQuery.error.message || 'Failed to load dashboard data.'}</p>
-					<Button variant="outline" class="mt-4 rounded-full border-destructive/40" onclick={() => dashboardQuery.refetch()}
-						>Try again</Button
-					>
-				</div>
+			<div class="max-w-lg border-y border-[var(--border)] py-8" role="alert">
+				<h2 class="text-base font-semibold text-[var(--danger)]">Could not load videos</h2>
+				<p class="mt-1 text-sm text-[var(--text-2)]">{dashboardQuery.error.message || 'Failed to load dashboard data.'}</p>
+				<Button variant="outline" size="sm" class="mt-3" onclick={() => dashboardQuery.refetch()}>Retry</Button>
 			</div>
 		{:else}
-			<div class="space-y-4">
+			<div class="space-y-3">
 				{#if selectedVideos.size > 0}
-					<div class="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-border/80 bg-deep-slate/90 p-3.5 backdrop-blur-xl shadow-lg md:gap-4">
-						<span class="text-xs font-bold text-soft-ivory">{selectedVideos.size} selected</span>
-						<div class="hidden h-4 w-[1px] bg-slate-border md:block"></div>
-						<div class="flex flex-wrap items-center w-full gap-2 md:w-auto">
-							<Button
-								variant="outline"
-								size="sm"
-								class="rounded-full border-slate-border text-xs text-soft-ivory hover:bg-slate-elevated"
-								onclick={() => handleBulkVisibility('public')}
-								disabled={bulkVisibilityMutation.isPending || bulkAdultMutation.isPending}
-							>
-								Make Public
-							</Button>
-							<Button
-								variant="outline"
-								size="sm"
-								class="rounded-full border-slate-border text-xs text-soft-ivory hover:bg-slate-elevated"
-								onclick={() => handleBulkVisibility('private')}
-								disabled={bulkVisibilityMutation.isPending || bulkAdultMutation.isPending}
-							>
-								Make Private
-							</Button>
-
-							<div class="hidden h-4 w-[1px] bg-slate-border md:block"></div>
-
-							<Button
-								variant="outline"
-								size="sm"
-								class="rounded-full border-destructive/40 text-xs text-destructive hover:bg-destructive/10"
-								onclick={() => handleBulkAdult(true)}
-								disabled={bulkVisibilityMutation.isPending || bulkAdultMutation.isPending}
-							>
-								Mark as 18+
-							</Button>
-							<Button
-								variant="outline"
-								size="sm"
-								class="rounded-full border-slate-border text-xs text-soft-ivory hover:bg-slate-elevated"
-								onclick={() => handleBulkAdult(false)}
-								disabled={bulkVisibilityMutation.isPending || bulkAdultMutation.isPending}
-							>
-								Mark General
-							</Button>
-
-							<Button
-								variant="destructive"
-								size="sm"
-								class="rounded-full text-xs md:ml-auto"
-								onclick={handleBulkDelete}
-								disabled={bulkDeleteMutation.isPending}
-							>
-								<Trash2 class="h-3.5 w-3.5 md:mr-1.5" />
-								<span class="hidden md:inline">Delete</span>
-							</Button>
-						</div>
+					<div class="flex flex-wrap items-center gap-2 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-3 py-2">
+						<span class="text-xs font-semibold tabular-nums text-[var(--text)]">{selectedVideos.size} selected</span>
+						<div class="mx-1 hidden h-4 w-px bg-[var(--border)] sm:block"></div>
+						<Button
+							variant="outline"
+							size="xs"
+							onclick={() => handleBulkVisibility('public')}
+							disabled={bulkVisibilityMutation.isPending || bulkAdultMutation.isPending}
+						>
+							Make public
+						</Button>
+						<Button
+							variant="outline"
+							size="xs"
+							onclick={() => handleBulkVisibility('private')}
+							disabled={bulkVisibilityMutation.isPending || bulkAdultMutation.isPending}
+						>
+							Make private
+						</Button>
+						<Button
+							variant="outline"
+							size="xs"
+							onclick={() => handleBulkAdult(true)}
+							disabled={bulkVisibilityMutation.isPending || bulkAdultMutation.isPending}
+						>
+							Mark 18+
+						</Button>
+						<Button
+							variant="outline"
+							size="xs"
+							onclick={() => handleBulkAdult(false)}
+							disabled={bulkVisibilityMutation.isPending || bulkAdultMutation.isPending}
+						>
+							Mark general
+						</Button>
+						<Button
+							variant="destructive"
+							size="xs"
+							class="sm:ml-auto"
+							onclick={handleBulkDelete}
+							disabled={bulkDeleteMutation.isPending}
+						>
+							<Trash2 class="h-3.5 w-3.5" />
+							Delete
+						</Button>
 					</div>
 				{/if}
 
-				<div
-					class="w-[calc(100vw-2rem)] overflow-x-auto rounded-3xl border border-slate-border/70 bg-deep-slate/40 shadow-xl backdrop-blur-xl md:w-full"
-				>
+				<div class="w-full overflow-x-auto rounded-[6px] border border-[var(--border)] bg-[var(--bg)]">
 					<table class="w-full text-left text-sm whitespace-nowrap md:whitespace-normal">
-						<thead class="bg-midnight-ink/60 text-muted-silver border-b border-slate-border/60 text-xs font-semibold">
+						<thead class="border-b border-[var(--border)] bg-[var(--surface)] text-xs font-medium text-[var(--text-2)]">
 							<tr>
-								<th class="w-12 p-3.5 text-center">
+								<th class="w-10 px-3 py-2.5 text-center">
 									<input
 										type="checkbox"
-										class="h-4 w-4 rounded border-slate-border/80 text-aura-lavender focus:ring-aura-lavender bg-midnight-ink"
+										aria-label="Select all videos on page"
+										class="h-4 w-4 accent-[var(--accent)]"
 										checked={dashboardQuery.data.videos.length > 0 &&
 											selectedVideos.size === dashboardQuery.data.videos.length}
 										onchange={toggleAll}
 									/>
 								</th>
-								<th class="p-3.5 font-medium">Video</th>
-								<th class="p-3.5 font-medium">Category & Tags</th>
-								<th class="p-3.5 font-medium">Visibility</th>
-								<th class="p-3.5 font-medium">Views</th>
-								<th class="p-3.5 font-medium">Date</th>
-								<th class="p-3.5 text-right font-medium">Actions</th>
+								<th class="px-3 py-2.5">Video</th>
+								<th class="px-3 py-2.5">Category</th>
+								<th class="px-3 py-2.5">Visibility</th>
+								<th class="px-3 py-2.5">Views</th>
+								<th class="px-3 py-2.5">Date</th>
+								<th class="px-3 py-2.5 text-right">Actions</th>
 							</tr>
 						</thead>
-						<tbody class="divide-y divide-slate-border/30">
+						<tbody class="divide-y divide-[var(--border)]">
 							{#if dashboardQuery.data.videos.length === 0}
 								<tr>
-									<td colspan="7" class="p-8 text-center text-base text-muted-silver">
+									<td colspan="7" class="px-4 py-10 text-center text-sm text-[var(--text-2)]">
 										No videos uploaded yet.
 									</td>
 								</tr>
 							{/if}
-							{#each dashboardQuery.data.videos as video}
-								<tr class="hover:bg-slate-elevated/40 transition-colors">
-									<td class="p-3 text-center">
+							{#each dashboardQuery.data.videos as video (video.id)}
+								<tr class="transition-colors duration-150 hover:bg-[var(--surface)]/50">
+									<td class="px-3 py-2.5 text-center">
 										<input
 											type="checkbox"
-											class="h-4 w-4 rounded border-slate-border/80 text-aura-lavender focus:ring-aura-lavender bg-midnight-ink"
+											aria-label={`Select ${video.title}`}
+											class="h-4 w-4 accent-[var(--accent)]"
 											checked={selectedVideos.has(video.id)}
 											onchange={() => toggleSelection(video.id)}
 										/>
 									</td>
-									<td class="p-3">
-										<div class="flex min-w-[200px] max-w-xs md:max-w-md items-center gap-3">
-											<VideoThumbnail
-												{video}
-												class="h-10 w-16 shrink-0 rounded-xl overflow-hidden border border-slate-border/40 md:h-12 md:w-20"
-											/>
-											<div class="flex flex-col overflow-hidden min-w-0 flex-1">
-												<span class="line-clamp-1 text-sm font-semibold md:text-base text-soft-ivory break-words [overflow-wrap:anywhere] truncate" title={video.title}>
+									<td class="px-3 py-2.5">
+										<div class="flex min-w-[200px] max-w-md items-center gap-3">
+											<VideoThumbnail {video} class="h-10 w-[72px] shrink-0" />
+											<div class="min-w-0 flex-1">
+												<a
+													href={`/watch/${video.fileId || video.id}`}
+													class="line-clamp-1 text-sm font-medium text-[var(--text)] hover:text-[var(--accent)]"
+													title={video.title}
+												>
 													{video.title}
-												</span>
-												<span class="text-muted-silver/70 text-[11px] font-mono md:text-xs">
-													{formatDuration(video.duration)}
-												</span>
+												</a>
+												{#if video.duration}
+													<span class="text-xs tabular-nums text-[var(--text-2)]">
+														{formatDuration(video.duration)}
+													</span>
+												{/if}
 											</div>
 										</div>
 									</td>
-									<td class="p-3">
-										<div class="flex flex-col gap-1 max-w-[180px]">
-											<span class="text-xs font-semibold text-soft-ivory">
-												{video.category || 'Other'}
-											</span>
-											{#if video.tags && video.tags.length > 0}
-												<div class="flex flex-wrap gap-1">
-													{#each video.tags.slice(0, 2) as tag}
-														<span class="rounded-md border border-aura-lavender/30 bg-aura-lavender/10 px-1.5 py-0.5 text-[10px] font-semibold text-aura-lavender">
-															#{tag.replace(/^#+/, '')}
-														</span>
-													{/each}
-													{#if video.tags.length > 2}
-														<span class="text-[10px] text-muted-silver">
-															+{video.tags.length - 2}
-														</span>
-													{/if}
-												</div>
-											{:else}
-												<span class="text-[11px] text-muted-silver/60">No tags</span>
-											{/if}
-										</div>
+									<td class="px-3 py-2.5 text-xs text-[var(--text)]">
+										{video.category || 'Other'}
 									</td>
-									<td class="p-3">
-										<div class="flex flex-wrap items-center gap-1.5">
-											<span
-												class="inline-flex items-center rounded-full border border-slate-border/80 bg-slate-elevated px-2 py-0.5 text-xs font-medium text-soft-ivory"
-											>
+									<td class="px-3 py-2.5">
+										<div class="flex flex-wrap items-center gap-1.5 text-xs">
+											<span class="rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-1.5 py-0.5 text-[var(--text)]">
 												{video.visibility || 'public'}
 											</span>
 											{#if video.isAdult}
-												<span
-													class="inline-flex items-center rounded-full border border-destructive/30 bg-destructive/15 px-2 py-0.5 text-[10px] font-semibold text-destructive"
-												>
-													18+ Adult
+												<span class="rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-1.5 py-0.5 tabular-nums text-[var(--text-2)]">
+													18+
 												</span>
 											{/if}
 										</div>
 									</td>
-									<td class="p-3 font-mono text-muted-silver text-xs">{video.views || 0}</td>
-									<td class="p-3 text-xs text-muted-silver md:text-sm">
+									<td class="px-3 py-2.5 text-xs tabular-nums text-[var(--text-2)]">{video.views || 0}</td>
+									<td class="px-3 py-2.5 text-xs tabular-nums text-[var(--text-2)]">
 										{new Date(video.createdAt || video.created_at || Date.now()).toLocaleDateString()}
 									</td>
-									<td class="p-3 text-right">
+									<td class="px-3 py-2.5 text-right">
 										<Button
 											variant="outline"
-											size="sm"
-											class="h-8 gap-1.5 rounded-full border-slate-border/80 px-3 text-xs font-semibold text-soft-ivory hover:border-aura-lavender/50 hover:bg-aura-lavender/10 hover:text-aura-lavender transition-all shadow-sm"
+											size="xs"
 											onclick={() => openEditModal(video)}
 											title="Edit video metadata"
 										>
@@ -392,16 +355,16 @@
 				</div>
 
 				<!-- Pagination Controls -->
-				<div class="mt-6 flex flex-col gap-3 border-t border-slate-border/60 pt-5 pb-4 sm:flex-row sm:items-center sm:justify-between">
-					<div class="flex items-center gap-3 text-xs font-semibold text-muted-silver">
-						<span>
-							Showing page {currentPage} of {totalPages} ({totalVideos} total)
+				<div class="flex flex-col gap-3 border-t border-[var(--border)] pt-4 sm:flex-row sm:items-center sm:justify-between">
+					<div class="flex items-center gap-3 text-xs text-[var(--text-2)]">
+						<span class="tabular-nums">
+							Page {currentPage} of {totalPages} ({totalVideos} videos)
 						</span>
 						<select
 							value={pageSize}
 							onchange={changePageSize}
 							aria-label="Videos per page"
-							class="rounded-lg border border-slate-border bg-midnight-ink px-2 py-1 text-xs text-soft-ivory"
+							class="h-8 rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-2 text-xs text-[var(--text)]"
 						>
 							<option value={10}>10 / page</option>
 							<option value={20}>20 / page</option>
@@ -410,29 +373,26 @@
 						</select>
 					</div>
 
-					<div class="flex flex-wrap items-center gap-1.5">
+					<div class="flex flex-wrap items-center gap-1">
 						<Button
 							variant="outline"
 							size="sm"
 							onclick={() => changePage(currentPage - 1)}
 							disabled={currentPage <= 1 || dashboardQuery.isFetching}
-							class="rounded-full border-slate-border text-soft-ivory px-4 hover:bg-slate-elevated disabled:opacity-40"
 						>
 							Previous
 						</Button>
 
 						{#each getPageNumbers(currentPage, totalPages) as p}
 							{#if p === '...'}
-								<span class="px-1.5 text-xs text-muted-silver">…</span>
+								<span class="px-1.5 text-xs text-[var(--text-2)]">…</span>
 							{:else}
 								<Button
 									variant={p === currentPage ? 'default' : 'outline'}
 									size="sm"
 									onclick={() => changePage(p)}
 									disabled={dashboardQuery.isFetching}
-									class="min-w-8 rounded-full px-2.5 text-xs font-semibold {p === currentPage
-										? 'bg-aura-lavender text-midnight-ink hover:bg-aura-lavender/90'
-										: 'border-slate-border text-soft-ivory hover:bg-slate-elevated'}"
+									class="min-w-8 px-2 tabular-nums"
 								>
 									{p}
 								</Button>
@@ -440,11 +400,10 @@
 						{/each}
 
 						<Button
-							variant="default"
+							variant="outline"
 							size="sm"
 							onclick={() => changePage(currentPage + 1)}
 							disabled={currentPage >= totalPages || dashboardQuery.isFetching}
-							class="rounded-full bg-aura-lavender text-midnight-ink font-semibold px-4 hover:bg-aura-lavender/90 disabled:opacity-40"
 						>
 							Next
 						</Button>

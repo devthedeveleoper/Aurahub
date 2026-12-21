@@ -196,10 +196,10 @@
 						src={userState.user.avatar ||
 							`https://api.dicebear.com/7.x/identicon/svg?seed=${userState.user.username}`}
 						alt={userState.user.username}
-						class="h-14 w-14 rounded-2xl border-2 border-primary/20 object-cover shadow-sm sm:h-16 sm:w-16"
+						class="h-14 w-14 rounded-[6px] border-2 border-primary/20 object-cover sm:h-16 sm:w-16"
 					/>
 					<div
-						class="absolute -right-1 -bottom-1 flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm"
+						class="absolute -right-1 -bottom-1 flex h-6 w-6 items-center justify-center rounded-[6px] bg-primary text-primary-foreground"
 						title="Creator Channel"
 					>
 						<Sparkles class="h-3.5 w-3.5" />
@@ -208,9 +208,9 @@
 			{/if}
 			<div>
 				<div class="flex items-center gap-2.5">
-					<h1 class="text-2xl font-black tracking-tight sm:text-3xl">Channel Analytics</h1>
+					<h1 class="text-2xl font-semibold tracking-tight sm:text-3xl">Channel Analytics</h1>
 					<span
-						class="rounded-full border border-primary/30 bg-primary/10 px-2.5 py-0.5 text-xs font-bold text-primary"
+						class="rounded-[6px] border border-primary/30 bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary"
 					>
 						Studio
 					</span>
@@ -224,14 +224,12 @@
 		<!-- Action Controls & Time Period Selector -->
 		<div class="flex flex-wrap items-center gap-3">
 			<!-- Time Range Pills -->
-			<div class="flex items-center rounded-2xl border border-border/80 bg-muted/40 p-1">
+			<div class="flex items-center rounded-[6px] border border-border/80 bg-muted/40 p-1">
 				{#each [7, 30, 90] as days}
 					<button
 						type="button"
 						onclick={() => (selectedDays = days as 7 | 30 | 90)}
-						class="rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all {selectedDays === days
-							? 'bg-card text-foreground shadow-sm'
-							: 'text-muted-foreground hover:text-foreground'}"
+						class="rounded-[6px] px-3.5 py-1.5 text-xs font-semibold transition-all {selectedDays === days ? 'bg-card text-foreground' : 'text-muted-foreground hover:text-foreground'}"
 					>
 						{days} Days
 					</button>
@@ -242,7 +240,7 @@
 				variant="outline"
 				size="sm"
 				onclick={() => analyticsQuery.refetch()}
-				class="h-9 gap-1.5 rounded-xl border-border/80 text-xs font-semibold"
+				class="h-9 gap-1.5 rounded-[6px] border-border/80 text-xs font-semibold"
 				disabled={analyticsQuery.isFetching}
 			>
 				<RefreshCw class="h-3.5 w-3.5 {analyticsQuery.isFetching ? 'animate-spin' : ''}" />
@@ -253,7 +251,7 @@
 				href="/dashboard"
 				variant="default"
 				size="sm"
-				class="h-9 gap-1.5 rounded-xl text-xs font-bold shadow-sm"
+				class="h-9 gap-1.5 rounded-[6px] text-xs font-semibold"
 			>
 				<Video class="h-3.5 w-3.5" />
 				<span>Content Studio</span>
@@ -266,30 +264,30 @@
 		<!-- Loading Skeletons -->
 		<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
 			{#each Array(4) as _}
-				<Skeleton class="h-36 rounded-3xl" />
+				<Skeleton class="h-36 rounded-[6px]" />
 			{/each}
 		</div>
-		<Skeleton class="h-[380px] w-full rounded-3xl" />
+		<Skeleton class="h-[380px] w-full rounded-[6px]" />
 		<div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
-			<Skeleton class="h-96 rounded-3xl lg:col-span-2" />
-			<Skeleton class="h-96 rounded-3xl" />
+			<Skeleton class="h-96 rounded-[6px] lg:col-span-2" />
+			<Skeleton class="h-96 rounded-[6px]" />
 		</div>
 	{:else if analyticsQuery.isError}
 		<!-- Error State -->
 		<div
-			class="flex flex-col items-center justify-center rounded-3xl border border-destructive/20 bg-destructive/5 p-12 text-center"
+			class="flex flex-col items-center justify-center rounded-[6px] border border-destructive/20 bg-destructive/5 p-12 text-center"
 		>
-			<div class="rounded-2xl bg-destructive/10 p-4 text-destructive">
+			<div class="rounded-[6px] bg-destructive/10 p-4 text-destructive">
 				<BarChart3 class="h-10 w-10" />
 			</div>
-			<h2 class="mt-4 text-xl font-bold">Failed to load analytics</h2>
+			<h2 class="mt-4 text-xl font-semibold">Failed to load analytics</h2>
 			<p class="text-muted-foreground mt-2 max-w-md text-sm">
 				{analyticsQuery.error?.message ||
 					'Unable to retrieve creator analytics. Please verify your connection.'}
 			</p>
 			<Button
 				variant="outline"
-				class="mt-6 rounded-2xl"
+				class="mt-6 rounded-[6px]"
 				onclick={() => analyticsQuery.refetch()}
 			>
 				Try Again
@@ -304,15 +302,15 @@
 		{#if (stats.videos || 0) === 0}
 			<!-- Empty State when user has 0 uploaded videos -->
 			<div
-				class="relative overflow-hidden rounded-3xl border border-border/80 bg-gradient-to-b from-card via-card to-muted/20 p-8 text-center shadow-sm sm:p-14"
+				class="relative overflow-hidden rounded-[6px] border border-border/80 bg-[var(--surface)] p-8 text-center sm:p-14"
 			>
 				<div class="mx-auto max-w-lg space-y-4">
 					<div
-						class="mx-auto flex h-20 w-20 items-center justify-center rounded-3xl bg-primary/10 text-primary shadow-inner"
+						class="mx-auto flex h-20 w-20 items-center justify-center rounded-[6px] bg-primary/10 text-primary"
 					>
 						<Video class="h-10 w-10" />
 					</div>
-					<h2 class="text-2xl font-black tracking-tight sm:text-3xl">Welcome to Your Studio!</h2>
+					<h2 class="text-2xl font-semibold tracking-tight sm:text-3xl">Welcome to Your Studio!</h2>
 					<p class="text-muted-foreground text-sm sm:text-base">
 						You haven't uploaded any videos yet. Publish your first video to start tracking views,
 						audience engagement, likes, and watch trends in real time.
@@ -321,7 +319,7 @@
 						<Button
 							href="/upload"
 							size="lg"
-							class="gap-2 rounded-2xl px-6 text-sm font-bold shadow-lg shadow-primary/20"
+							class="gap-2 rounded-[6px] px-6 text-sm font-semibold"
 						>
 							<PlusCircle class="h-4 w-4" />
 							Upload First Video
@@ -334,19 +332,19 @@
 			<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
 				<!-- KPI 1: Views -->
 				<div
-					class="group relative overflow-hidden rounded-3xl border border-border/80 bg-card p-6 shadow-sm transition-all duration-300 hover:border-violet-500/40 hover:shadow-lg hover:shadow-violet-500/5"
+					class="group relative overflow-hidden rounded-[6px] border border-border/80 bg-card p-6 transition-all duration-150 hover:border-[var(--accent)]"
 				>
 					<div class="flex items-center justify-between">
-						<span class="text-xs font-bold tracking-wider text-muted-foreground uppercase"
+						<span class="text-xs font-semibold text-muted-foreground"
 							>Channel Views</span
 						>
 						<div
-							class="rounded-2xl bg-violet-500/10 p-2.5 text-violet-500 transition-transform group-hover:scale-110"
+							class="rounded-[6px] bg-violet-500/10 p-2.5 text-violet-500 transition-transform"
 						>
 							<Eye class="h-5 w-5" />
 						</div>
 					</div>
-					<p class="mt-3 text-3xl font-black tracking-tight text-foreground">
+					<p class="mt-3 text-3xl font-semibold tracking-tight text-foreground">
 						{formatNumber(stats.views)}
 					</p>
 					<div class="mt-2 flex items-center justify-between text-xs text-muted-foreground">
@@ -360,19 +358,19 @@
 
 				<!-- KPI 2: Subscribers -->
 				<div
-					class="group relative overflow-hidden rounded-3xl border border-border/80 bg-card p-6 shadow-sm transition-all duration-300 hover:border-blue-500/40 hover:shadow-lg hover:shadow-blue-500/5"
+					class="group relative overflow-hidden rounded-[6px] border border-border/80 bg-card p-6 transition-all duration-150 hover:border-[var(--accent)]"
 				>
 					<div class="flex items-center justify-between">
-						<span class="text-xs font-bold tracking-wider text-muted-foreground uppercase"
+						<span class="text-xs font-semibold text-muted-foreground"
 							>Subscribers</span
 						>
 						<div
-							class="rounded-2xl bg-blue-500/10 p-2.5 text-blue-500 transition-transform group-hover:scale-110"
+							class="rounded-[6px] bg-blue-500/10 p-2.5 text-blue-500 transition-transform"
 						>
 							<Users class="h-5 w-5" />
 						</div>
 					</div>
-					<p class="mt-3 text-3xl font-black tracking-tight text-foreground">
+					<p class="mt-3 text-3xl font-semibold tracking-tight text-foreground">
 						{formatNumber(stats.subscribers)}
 					</p>
 					<div class="mt-2 flex items-center justify-between text-xs text-muted-foreground">
@@ -383,19 +381,19 @@
 
 				<!-- KPI 3: Likes -->
 				<div
-					class="group relative overflow-hidden rounded-3xl border border-border/80 bg-card p-6 shadow-sm transition-all duration-300 hover:border-rose-500/40 hover:shadow-lg hover:shadow-rose-500/5"
+					class="group relative overflow-hidden rounded-[6px] border border-border/80 bg-card p-6 transition-all duration-150 hover:border-[var(--accent)]"
 				>
 					<div class="flex items-center justify-between">
-						<span class="text-xs font-bold tracking-wider text-muted-foreground uppercase"
+						<span class="text-xs font-semibold text-muted-foreground"
 							>Likes Received</span
 						>
 						<div
-							class="rounded-2xl bg-rose-500/10 p-2.5 text-rose-500 transition-transform group-hover:scale-110"
+							class="rounded-[6px] bg-rose-500/10 p-2.5 text-rose-500 transition-transform"
 						>
 							<ThumbsUp class="h-5 w-5" />
 						</div>
 					</div>
-					<p class="mt-3 text-3xl font-black tracking-tight text-foreground">
+					<p class="mt-3 text-3xl font-semibold tracking-tight text-foreground">
 						{formatNumber(stats.likes)}
 					</p>
 					<div class="mt-2 flex items-center justify-between text-xs text-muted-foreground">
@@ -410,19 +408,19 @@
 
 				<!-- KPI 4: Engagement & Comments -->
 				<div
-					class="group relative overflow-hidden rounded-3xl border border-border/80 bg-card p-6 shadow-sm transition-all duration-300 hover:border-amber-500/40 hover:shadow-lg hover:shadow-amber-500/5"
+					class="group relative overflow-hidden rounded-[6px] border border-border/80 bg-card p-6 transition-all duration-150 hover:border-[var(--accent)]"
 				>
 					<div class="flex items-center justify-between">
-						<span class="text-xs font-bold tracking-wider text-muted-foreground uppercase"
+						<span class="text-xs font-semibold text-muted-foreground"
 							>Community Feedback</span
 						>
 						<div
-							class="rounded-2xl bg-amber-500/10 p-2.5 text-amber-500 transition-transform group-hover:scale-110"
+							class="rounded-[6px] bg-amber-500/10 p-2.5 text-amber-500 transition-transform"
 						>
 							<MessageSquare class="h-5 w-5" />
 						</div>
 					</div>
-					<p class="mt-3 text-3xl font-black tracking-tight text-foreground">
+					<p class="mt-3 text-3xl font-semibold tracking-tight text-foreground">
 						{formatNumber(stats.comments)}
 					</p>
 					<div class="mt-2 flex items-center justify-between text-xs text-muted-foreground">
@@ -435,12 +433,12 @@
 			</div>
 
 			<!-- 2. Interactive Activity Trends Chart -->
-			<div class="relative overflow-hidden rounded-3xl border border-border/80 bg-card p-6 shadow-sm">
+			<div class="relative overflow-hidden rounded-[6px] border border-border/80 bg-card p-6">
 				<!-- Chart Header & Mode Controls -->
 				<div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 					<div>
 						<div class="flex items-center gap-2">
-							<h2 class="text-lg font-bold text-foreground">Interaction Trends</h2>
+							<h2 class="text-lg font-semibold text-foreground">Interaction Trends</h2>
 							<span class="rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
 								Last {selectedDays} Days
 							</span>
@@ -451,14 +449,11 @@
 					</div>
 
 					<!-- Metric Tabs for Chart -->
-					<div class="flex items-center rounded-2xl border border-border/80 bg-muted/30 p-1">
+					<div class="flex items-center rounded-[6px] border border-border/80 bg-muted/30 p-1">
 						<button
 							type="button"
 							onclick={() => (activeChartMetric = 'views')}
-							class="flex items-center gap-1.5 rounded-xl px-3 py-1 text-xs font-bold transition-all {activeChartMetric ===
-							'views'
-								? 'bg-violet-600 text-white shadow-sm'
-								: 'text-muted-foreground hover:text-foreground'}"
+							class="flex items-center gap-1.5 rounded-[6px] px-3 py-1 text-xs font-semibold transition-all {activeChartMetric === 'views' ? 'bg-violet-600 text-white' : 'text-muted-foreground hover:text-foreground'}"
 						>
 							<Eye class="h-3.5 w-3.5" />
 							<span>Views</span>
@@ -466,10 +461,7 @@
 						<button
 							type="button"
 							onclick={() => (activeChartMetric = 'likes')}
-							class="flex items-center gap-1.5 rounded-xl px-3 py-1 text-xs font-bold transition-all {activeChartMetric ===
-							'likes'
-								? 'bg-rose-600 text-white shadow-sm'
-								: 'text-muted-foreground hover:text-foreground'}"
+							class="flex items-center gap-1.5 rounded-[6px] px-3 py-1 text-xs font-semibold transition-all {activeChartMetric === 'likes' ? 'bg-rose-600 text-white' : 'text-muted-foreground hover:text-foreground'}"
 						>
 							<ThumbsUp class="h-3.5 w-3.5" />
 							<span>Likes</span>
@@ -477,10 +469,7 @@
 						<button
 							type="button"
 							onclick={() => (activeChartMetric = 'combined')}
-							class="flex items-center gap-1.5 rounded-xl px-3 py-1 text-xs font-bold transition-all {activeChartMetric ===
-							'combined'
-								? 'bg-emerald-600 text-white shadow-sm'
-								: 'text-muted-foreground hover:text-foreground'}"
+							class="flex items-center gap-1.5 rounded-[6px] px-3 py-1 text-xs font-semibold transition-all {activeChartMetric === 'combined' ? 'bg-emerald-600 text-white' : 'text-muted-foreground hover:text-foreground'}"
 						>
 							<Layers class="h-3.5 w-3.5" />
 							<span>Combined</span>
@@ -608,7 +597,7 @@
 										? '#f43f5e'
 										: '#10b981'}
 								fill-opacity="0.25"
-								class="animate-ping"
+								class=""
 							/>
 
 							<!-- Main Center Dot -->
@@ -635,11 +624,11 @@
 							88
 						)}
 						<div
-							class="pointer-events-none absolute z-20 -top-2 flex -translate-x-1/2 flex-col rounded-2xl border border-border/80 bg-popover/95 p-3 text-popover-foreground shadow-xl backdrop-blur-md transition-all duration-75"
+							class="pointer-events-none absolute z-20 -top-2 flex -translate-x-1/2 flex-col rounded-[6px] border border-border/80 bg-popover/95 p-3 text-popover-foreground transition-all duration-75"
 							style="left: {tooltipLeft}%;"
 						>
 							<div class="flex items-center justify-between gap-4 border-b border-border/60 pb-1.5">
-								<span class="text-xs font-bold text-foreground">{p.date}</span>
+								<span class="text-xs font-semibold text-foreground">{p.date}</span>
 								<span class="text-[10px] font-semibold text-muted-foreground">Day Summary</span>
 							</div>
 							<div class="mt-2 space-y-1 text-xs">
@@ -647,13 +636,13 @@
 									<span class="flex items-center gap-1.5 text-violet-400 font-medium">
 										<Eye class="h-3 w-3" /> Views:
 									</span>
-									<span class="font-bold text-foreground">{p.viewInteractions || 0}</span>
+									<span class="font-semibold text-foreground">{p.viewInteractions || 0}</span>
 								</div>
 								<div class="flex items-center justify-between gap-3">
 									<span class="flex items-center gap-1.5 text-rose-400 font-medium">
 										<ThumbsUp class="h-3 w-3" /> Likes:
 									</span>
-									<span class="font-bold text-foreground">{p.likeInteractions || 0}</span>
+									<span class="font-semibold text-foreground">{p.likeInteractions || 0}</span>
 								</div>
 							</div>
 						</div>
@@ -685,11 +674,11 @@
 			<div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
 				<!-- Column 1 & 2: Top Performing Videos Table -->
 				<div
-					class="rounded-3xl border border-border/80 bg-card p-6 shadow-sm lg:col-span-2"
+					class="rounded-[6px] border border-border/80 bg-card p-6 lg:col-span-2"
 				>
 					<div class="mb-5 flex items-center justify-between">
 						<div>
-							<h2 class="text-lg font-bold text-foreground">Top Performing Content</h2>
+							<h2 class="text-lg font-semibold text-foreground">Top Performing Content</h2>
 							<p class="text-muted-foreground text-xs">
 								Ranked by all-time views and viewer interaction.
 							</p>
@@ -698,7 +687,7 @@
 							href="/dashboard"
 							variant="ghost"
 							size="sm"
-							class="gap-1 rounded-xl text-xs font-semibold text-primary hover:text-primary"
+							class="gap-1 rounded-[6px] text-xs font-semibold text-primary hover:text-primary"
 						>
 							View All in Studio
 							<ChevronRight class="h-3.5 w-3.5" />
@@ -734,13 +723,13 @@
 												: 0}
 										<tr class="group transition-colors hover:bg-muted/30">
 											<!-- Rank Medal -->
-											<td class="py-3.5 pr-2 font-mono text-xs font-bold text-muted-foreground">
+											<td class="py-3.5 pr-2 font-mono text-xs font-semibold text-muted-foreground">
 												{#if index === 0}
-													<span class="text-amber-400 font-black">🥇 1</span>
+													<span class="text-amber-400 font-semibold">🥇 1</span>
 												{:else if index === 1}
-													<span class="text-slate-300 font-black">🥈 2</span>
+													<span class="text-slate-300 font-semibold">🥈 2</span>
 												{:else if index === 2}
-													<span class="text-amber-600 font-black">🥉 3</span>
+													<span class="text-amber-600 font-semibold">🥉 3</span>
 												{:else}
 													<span>#{index + 1}</span>
 												{/if}
@@ -751,15 +740,15 @@
 												<div class="flex items-center gap-3">
 													<a
 														href={`/watch/${video.fileId || video.id}`}
-														class="relative block h-12 w-20 shrink-0 overflow-hidden rounded-xl bg-muted transition-transform group-hover:scale-105"
+														class="relative block h-12 w-20 shrink-0 overflow-hidden rounded-[6px] bg-muted transition-transform"
 													>
 														<VideoThumbnail
 															{video}
-															class="h-full w-full rounded-xl object-cover"
+															class="h-full w-full rounded-[6px] object-cover"
 														/>
 														{#if video.duration}
 															<span
-																class="absolute right-1 bottom-1 rounded bg-black/80 px-1 py-0.5 text-[9px] font-bold text-white"
+																class="absolute right-1 bottom-1 rounded bg-black/80 px-1 py-0.5 text-[9px] font-semibold text-white"
 															>
 																{formatDuration(video.duration)}
 															</span>
@@ -788,7 +777,7 @@
 
 											<!-- Views Column -->
 											<td class="py-3.5 pr-4 text-right">
-												<div class="font-bold text-foreground">{formatNumber(video.views)}</div>
+												<div class="font-semibold text-foreground">{formatNumber(video.views)}</div>
 												<div class="text-[11px] text-muted-foreground">{viewsPct}% of total</div>
 											</td>
 
@@ -807,12 +796,7 @@
 											<!-- Engagement Rate -->
 											<td class="py-3.5 text-right">
 												<span
-													class="inline-block rounded-full px-2 py-0.5 text-[11px] font-bold {engRatio >=
-													5
-														? 'bg-emerald-500/15 text-emerald-500'
-														: engRatio >= 2
-															? 'bg-amber-500/15 text-amber-500'
-															: 'bg-muted text-muted-foreground'}"
+													class="inline-block rounded-[6px] px-2 py-0.5 text-[11px] font-semibold {engRatio >= 5 ? 'bg-emerald-500/15 text-emerald-500' : engRatio >= 2 ? 'bg-amber-500/15 text-amber-500' : 'bg-muted text-muted-foreground'}"
 												>
 													{engRatio.toFixed(1)}%
 												</span>
@@ -828,13 +812,13 @@
 				<!-- Column 3: Category Distribution & Audience Insights -->
 				<div class="space-y-6">
 					<!-- Category Distribution Card -->
-					<div class="rounded-3xl border border-border/80 bg-card p-6 shadow-sm">
+					<div class="rounded-[6px] border border-border/80 bg-card p-6">
 						<div class="mb-4 flex items-center justify-between">
 							<div>
-								<h2 class="text-base font-bold text-foreground">Content Breakdown</h2>
+								<h2 class="text-base font-semibold text-foreground">Content Breakdown</h2>
 								<p class="text-muted-foreground text-xs">Views and uploads by category</p>
 							</div>
-							<div class="rounded-xl bg-primary/10 p-2 text-primary">
+							<div class="rounded-[6px] bg-primary/10 p-2 text-primary">
 								<PieChart class="h-4 w-4" />
 							</div>
 						</div>
@@ -860,9 +844,9 @@
 											</span>
 											<span class="text-foreground">{formatNumber(cat.views)} ({catPct}%)</span>
 										</div>
-										<div class="h-2 w-full overflow-hidden rounded-full bg-muted">
+										<div class="h-2 w-full overflow-hidden rounded-[6px] bg-muted">
 											<div
-												class="h-full rounded-full {color.bg} transition-all duration-500"
+												class="h-full rounded-[6px] {color.bg} transition-all duration-150"
 												style="width: {catPct}%"
 											></div>
 										</div>
@@ -874,38 +858,38 @@
 
 					<!-- Channel Milestone / Growth Tips Card -->
 					<div
-						class="rounded-3xl border border-border/80 bg-gradient-to-br from-card via-card to-primary/5 p-6 shadow-sm"
+						class="rounded-[6px] border border-border/80 bg-[var(--surface)] p-6"
 					>
 						<div class="flex items-center gap-3">
-							<div class="rounded-2xl bg-amber-500/15 p-2.5 text-amber-500">
+							<div class="rounded-[6px] bg-amber-500/15 p-2.5 text-amber-500">
 								<Award class="h-5 w-5" />
 							</div>
 							<div>
-								<h3 class="text-sm font-bold text-foreground">Creator Insights</h3>
+								<h3 class="text-sm font-semibold text-foreground">Creator Insights</h3>
 								<p class="text-muted-foreground text-xs">Audience engagement analysis</p>
 							</div>
 						</div>
 
 						<div class="mt-4 space-y-3 text-xs">
 							<div
-								class="flex items-center justify-between rounded-2xl border border-border/60 bg-muted/30 p-3"
+								class="flex items-center justify-between rounded-[6px] border border-border/60 bg-muted/30 p-3"
 							>
 								<span class="text-muted-foreground">Upload Frequency</span>
-								<span class="font-bold text-foreground">{stats.videos} Total Uploads</span>
+								<span class="font-semibold text-foreground">{stats.videos} Total Uploads</span>
 							</div>
 							<div
-								class="flex items-center justify-between rounded-2xl border border-border/60 bg-muted/30 p-3"
+								class="flex items-center justify-between rounded-[6px] border border-border/60 bg-muted/30 p-3"
 							>
 								<span class="text-muted-foreground">Overall Engagement</span>
-								<span class="font-bold text-emerald-500"
+								<span class="font-semibold text-emerald-500"
 									>{(stats.overallEngagementRate || 0).toFixed(1)}% Active</span
 								>
 							</div>
 							<div
-								class="flex items-center justify-between rounded-2xl border border-border/60 bg-muted/30 p-3"
+								class="flex items-center justify-between rounded-[6px] border border-border/60 bg-muted/30 p-3"
 							>
 								<span class="text-muted-foreground">Avg Views Per Video</span>
-								<span class="font-bold text-foreground"
+								<span class="font-semibold text-foreground"
 									>{(stats.avgViewsPerVideo || 0).toFixed(0)} views</span
 								>
 							</div>
@@ -915,7 +899,7 @@
 							<Button
 								href="/upload"
 								variant="outline"
-								class="w-full gap-2 rounded-2xl border-primary/30 text-xs font-bold text-primary hover:bg-primary/10"
+								class="w-full gap-2 rounded-[6px] border-primary/30 text-xs font-semibold text-primary hover:bg-primary/10"
 							>
 								<PlusCircle class="h-3.5 w-3.5" />
 								Upload Another Video

@@ -3,7 +3,6 @@
 	import { fetchApi } from '#lib/api';
 	import VideoThumbnail from '#lib/components/VideoThumbnail.svelte';
 	import WatchLaterButton from '#lib/components/WatchLaterButton.svelte';
-	import { Search as SearchIcon } from 'lucide-svelte';
 	import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 	import { Skeleton } from '#lib/components/ui/skeleton';
 	import { Button } from '#lib/components/ui/button';
@@ -29,20 +28,34 @@
 	);
 
 	function formatTimeAgo(dateString: string) {
-		const date = new Date(dateString);
-		const seconds = Math.floor((new Date().getTime() - date.getTime()) / 1000);
+		if (!dateString) return '';
+		const seconds = Math.floor((Date.now() - new Date(dateString).getTime()) / 1000);
+		if (seconds < 60) return 'just now';
+		const mins = Math.floor(seconds / 60);
+		if (mins < 60) return `${mins}m ago`;
+		const hrs = Math.floor(mins / 60);
+		if (hrs < 24) return `${hrs}h ago`;
+		const days = Math.floor(hrs / 24);
+		if (days < 30) return `${days}d ago`;
+		const months = Math.floor(days / 30);
+		if (months < 12) return `${months}mo ago`;
+		return `${Math.floor(months / 12)}y ago`;
+	}
 
-		let interval = seconds / 31536000;
-		if (interval > 1) return Math.floor(interval) + ' years ago';
-		interval = seconds / 2592000;
-		if (interval > 1) return Math.floor(interval) + ' months ago';
-		interval = seconds / 86400;
-		if (interval > 1) return Math.floor(interval) + ' days ago';
-		interval = seconds / 3600;
-		if (interval > 1) return Math.floor(interval) + ' hours ago';
-		interval = seconds / 60;
-		if (interval > 1) return Math.floor(interval) + ' minutes ago';
-		return Math.floor(seconds) + ' seconds ago';
+	function formatViews(count: number) {
+		const n = count || 0;
+		if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+		if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
+		return `${n}`;
+	}
+
+	function formatDuration(seconds: number) {
+		if (!seconds) return '';
+		const h = Math.floor(seconds / 3600);
+		const m = Math.floor((seconds % 3600) / 60);
+		const s = Math.floor(seconds % 60);
+		if (h > 0) return `${h}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+		return `${m}:${s.toString().padStart(2, '0')}`;
 	}
 </script>
 
@@ -50,108 +63,92 @@
 	<title>{queryStr ? `${queryStr} - Search` : 'Search'} - Aurahub</title>
 </svelte:head>
 
-<div class="space-y-6 px-4 md:space-y-8 md:px-0 max-w-5xl">
-	<div class="border-b border-border/50 pb-4">
-		<h1 class="text-xl font-bold tracking-tight text-foreground md:text-2xl">
+<div class="max-w-4xl space-y-5 pb-8">
+	<div class="border-b border-[var(--border)] pb-3">
+		<h1 class="text-xl font-semibold text-[var(--text)]">
 			{#if queryStr}
-				Search results for <span class="text-primary font-semibold">"{queryStr}"</span>
+				Results for "{queryStr}"
 			{:else}
-				Explore Aurahub
+				Search
 			{/if}
 		</h1>
 		{#if queryStr && searchQuery.data}
-			<p class="text-xs text-muted-silver mt-1">Found {searchQuery.data.videos?.length || 0} matching releases</p>
+			<p class="mt-0.5 text-xs tabular-nums text-[var(--text-2)]">
+				{searchQuery.data.videos?.length || 0} matching videos
+			</p>
 		{/if}
 	</div>
 
 	{#if searchQuery.isPending && queryStr}
-		<div class="flex flex-col gap-4">
+		<div class="flex flex-col gap-4" aria-busy="true">
 			{#each Array(5) as _}
-				<div class="flex animate-pulse flex-col gap-4 sm:flex-row p-3 rounded-2xl bg-card/40 border border-border/40">
-					<Skeleton class="aspect-video w-full shrink-0 rounded-2xl sm:w-72" />
-					<div class="flex-1 space-y-3 py-2">
-						<Skeleton class="h-5 w-3/4 rounded-lg" />
-						<Skeleton class="h-3 w-1/4 rounded-lg" />
-						<div class="mt-4 flex items-center gap-3">
-							<Skeleton class="h-7 w-7 rounded-full" />
-							<Skeleton class="h-3 w-1/3 rounded-lg" />
-						</div>
+				<div class="flex flex-col gap-3 sm:flex-row">
+					<Skeleton class="aspect-video w-full shrink-0 sm:w-64" />
+					<div class="flex-1 space-y-2 py-0.5">
+						<Skeleton class="h-4 w-3/4" />
+						<Skeleton class="h-3 w-1/3" />
+						<Skeleton class="h-3 w-1/2" />
 					</div>
 				</div>
 			{/each}
 		</div>
 	{:else if searchQuery.isError}
-		<div class="flex flex-col items-center justify-center py-16 text-center">
-			<div class="bg-destructive/10 border border-destructive/20 text-destructive rounded-2xl p-6 max-w-md">
-				<p class="font-medium text-sm">{searchQuery.error.message || 'Failed to search videos.'}</p>
-				<Button variant="outline" class="mt-4 rounded-full" onclick={() => searchQuery.refetch()}
-					>Try again</Button
-				>
-			</div>
+		<div class="max-w-lg border-y border-[var(--border)] py-8" role="alert">
+			<h2 class="text-base font-semibold text-[var(--danger)]">Search failed</h2>
+			<p class="mt-1 text-sm text-[var(--text-2)]">
+				{searchQuery.error.message || 'Could not load search results.'}
+			</p>
+			<Button variant="outline" size="sm" class="mt-3" onclick={() => searchQuery.refetch()}>
+				Retry
+			</Button>
 		</div>
 	{:else if !queryStr || searchQuery.data?.videos.length === 0}
-		<div
-			class="border-border/60 bg-card/40 mx-4 flex flex-col items-center justify-center rounded-3xl border-2 border-dashed py-20 text-center md:mx-0"
-		>
-			<div class="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-secondary border border-border/80 text-primary">
-				<SearchIcon class="h-7 w-7 opacity-75" />
-			</div>
-			<h2 class="mb-2 text-lg font-bold text-foreground md:text-xl">No matching releases found</h2>
-			<p class="text-muted-foreground max-w-sm px-4 text-xs sm:text-sm">
-				{#if queryStr}
-					Try adjusting your keywords, searching for a creator name, or checking for typos.
-				{:else}
-					Enter a title, topic, or creator name above to discover cinema.
-				{/if}
+		<div class="max-w-lg border-y border-[var(--border)] py-8">
+			<h2 class="text-base font-semibold text-[var(--text)]">
+				{queryStr ? 'No matching videos' : 'Enter a search query'}
+			</h2>
+			<p class="mt-1 text-sm text-[var(--text-2)]">
+				{queryStr
+					? 'Try different keywords or a channel name.'
+					: 'Use the search bar above to find videos and channels.'}
 			</p>
 		</div>
 	{:else if searchQuery.data}
 		<div class="flex flex-col gap-4">
-			{#each searchQuery.data.videos.filter((v: any) => !v.isShort) as video}
+			{#each searchQuery.data.videos.filter((v: any) => !v.isShort) as video (video.id || video.fileId)}
+				{@const uname = video.uploader?.username || video.uploader_username || 'Unknown'}
 				<a
 					href={`/watch/${video.fileId || video.id}`}
-					class="group hover:bg-card flex flex-col gap-4 rounded-2xl p-3 border border-transparent hover:border-border/70 hover:shadow-sm transition-all sm:flex-row min-w-0"
+					class="group flex min-w-0 flex-col gap-3 rounded-[6px] sm:flex-row"
 				>
-					<!-- Thumbnail -->
-					<div class="w-full shrink-0 sm:w-72 overflow-hidden rounded-xl border border-border/60 bg-card">
-						<VideoThumbnail
-							{video}
-							class="aspect-video w-full rounded-xl"
-							imgClass="transition-transform duration-500 ease-out group-hover:scale-105"
-						>
-							<WatchLaterButton videoId={video.id} />
-						</VideoThumbnail>
-					</div>
+					<VideoThumbnail {video} class="aspect-video w-full shrink-0 sm:w-64">
+						<WatchLaterButton videoId={video.id} />
+						{#if video.duration}
+							<span class="absolute right-1.5 bottom-1.5 rounded-[6px] bg-[#121416]/85 px-1.5 py-0.5 text-xs font-medium leading-4 tabular-nums text-[#eceef0]">
+								{formatDuration(video.duration)}
+							</span>
+						{/if}
+					</VideoThumbnail>
 
-					<!-- Metadata -->
-					<div class="flex flex-1 flex-col py-0.5 min-w-0 overflow-hidden justify-center">
-						<h3
-							class="line-clamp-2 text-base leading-snug font-bold text-foreground transition-colors group-hover:text-primary mb-1 break-words [overflow-wrap:anywhere]"
-							title={video.title}
-						>
+					<div class="flex min-w-0 flex-1 flex-col gap-1">
+						<h2 class="line-clamp-2 text-base font-semibold leading-snug text-[var(--text)] transition-colors duration-150 group-hover:text-[var(--accent)]">
 							{video.title}
-						</h3>
-						<div class="text-muted-silver mb-2.5 text-xs flex items-center gap-1.5">
-							<span>{video.views || 0} views</span>
-							<span>•</span>
-							<span>{formatTimeAgo(video.created_at || video.createdAt)}</span>
-						</div>
-
-						<div class="mb-2 flex items-center gap-2.5">
+						</h2>
+						<p class="text-xs tabular-nums text-[var(--text-2)]">
+							{formatViews(video.views)} views · {formatTimeAgo(video.createdAt || video.created_at)}
+						</p>
+						<div class="mt-1 flex items-center gap-2 text-xs text-[var(--text-2)]">
 							<img
-								src={video.uploader_avatar ||
-									video.uploader?.avatar ||
-									`https://api.dicebear.com/7.x/identicon/svg?seed=${video.uploader_username || video.uploader?.username}`}
-								alt={video.uploader_username || video.uploader?.username}
-								class="h-6 w-6 rounded-full border border-border/80 object-cover"
+								src={video.uploader?.avatar ||
+									video.uploader_avatar ||
+									`https://api.dicebear.com/7.x/identicon/svg?seed=${encodeURIComponent(uname)}`}
+								alt={uname}
+								class="h-5 w-5 rounded-full object-cover"
 							/>
-							<p class="text-xs font-semibold text-foreground transition-colors hover:text-primary">
-								@{video.uploader_username || video.uploader?.username}
-							</p>
+							<span class="truncate">{uname}</span>
 						</div>
-
 						{#if video.description}
-							<p class="text-muted-foreground line-clamp-2 text-xs leading-relaxed">
+							<p class="mt-1 line-clamp-2 text-xs text-[var(--text-2)]">
 								{video.description}
 							</p>
 						{/if}

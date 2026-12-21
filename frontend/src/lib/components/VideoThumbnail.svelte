@@ -19,11 +19,13 @@
 	);
 	let fetchedUrl = $state('');
 	let isFetching = $state(false);
+	let useFallback = $state(false);
 
-	let imageUrl = $derived(video.thumbnailUrl || fetchedUrl || fallbackUrl);
+	let imageUrl = $derived(useFallback ? fallbackUrl : video.thumbnailUrl || fetchedUrl || fallbackUrl);
 
 	$effect(() => {
 		const videoId = video.id || video.fileId;
+		useFallback = false;
 		if (video.thumbnailUrl || !videoId) {
 			fetchedUrl = '';
 			isFetching = false;
@@ -49,19 +51,22 @@
 			isActive = false;
 		};
 	});
-	let isLoaded = $state(false);
 </script>
 
-<div class="relative overflow-hidden bg-slate-surface border border-slate-border/50 {className}">
+<div class="relative overflow-hidden rounded-[6px] bg-[var(--surface)] {className}">
 	{#if isFetching}
-		<div class="h-full w-full bg-slate-elevated/60 animate-pulse"></div>
+		<div class="h-full w-full bg-[var(--skeleton)]"></div>
 	{:else}
 		<img
 			src={imageUrl}
-			alt={video.title}
+			alt={video.title || ''}
 			loading="lazy"
-			onload={() => (isLoaded = true)}
-			class="h-full w-full object-cover transition-all duration-300 {isLoaded ? 'opacity-100' : 'opacity-80'} {imgClass}"
+			onerror={() => {
+				if (!useFallback && imageUrl !== fallbackUrl) {
+					useFallback = true;
+				}
+			}}
+			class="h-full w-full object-cover {imgClass}"
 		/>
 	{/if}
 

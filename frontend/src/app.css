@@ -1,106 +1,105 @@
 @import 'tailwindcss';
 
 @theme {
-	--font-sans: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-	--font-serif: 'DM Serif Display', Georgia, serif;
-	--font-display: 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif;
+	--font-sans: 'Instrument Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+	--font-serif: 'Instrument Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+	--font-display: 'Instrument Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
 
-	/* Aurahub Core Brand Tokens */
-	--color-midnight-ink: #11131b;
-	--color-deep-slate: #1b1e29;
-	--color-soft-ivory: #f2f0eb;
-	--color-aura-lavender: #b9a7f5;
-	--color-muted-silver: #a6a8b3;
+	/* Semantic palette mapped via CSS variables */
+	--color-background: var(--bg);
+	--color-foreground: var(--text);
+	--color-surface: var(--surface);
+	--color-card: var(--bg);
+	--color-card-foreground: var(--text);
+	--color-popover: var(--bg);
+	--color-popover-foreground: var(--text);
+	--color-border: var(--border);
+	--color-input: var(--border);
+	--color-primary: var(--accent);
+	--color-primary-foreground: var(--accent-fg);
+	--color-secondary: var(--surface);
+	--color-secondary-foreground: var(--text);
+	--color-muted: var(--surface);
+	--color-muted-foreground: var(--text-2);
+	--color-accent: var(--surface);
+	--color-accent-foreground: var(--text);
+	--color-ring: var(--accent);
+	--color-destructive: var(--danger);
+	--color-destructive-foreground: var(--accent-fg);
 
-	/* Supporting Tints & Elevated Surfaces */
-	--color-aura-lavender-hover: #c9bcf8;
-	--color-aura-lavender-muted: rgba(185, 167, 245, 0.15);
-	--color-slate-elevated: #222634;
-	--color-slate-surface: #181b24;
-	--color-slate-border: #262a38;
-	--color-slate-border-subtle: rgba(255, 255, 255, 0.08);
+	/* Temporary aliases so any unmigrated utility references stay monochrome */
+	--color-midnight-ink: var(--bg);
+	--color-deep-slate: var(--surface);
+	--color-slate-surface: var(--surface);
+	--color-slate-elevated: var(--hover);
+	--color-slate-border: var(--border);
+	--color-soft-ivory: var(--text);
+	--color-muted-silver: var(--text-2);
+	--color-aura-lavender: var(--accent);
 
-	/* Light mode monochromatic scale */
-	--color-mono-50: #fbfbfa;
-	--color-mono-100: #f2f0eb;
-	--color-mono-200: #e5e3dc;
-	--color-mono-300: #cbcaa0;
-	--color-mono-400: #a6a8b3;
-	--color-mono-500: #7e8191;
-	--color-mono-600: #595c6c;
-	--color-mono-700: #3c4052;
-	--color-mono-800: #262a38;
-	--color-mono-900: #1b1e29;
-	--color-mono-950: #11131b;
-	--color-mono-975: #0b0c12;
-
-	/* Default Dark Semantic Tokens (Cinematic Streaming Experience) */
-	--color-background: var(--color-midnight-ink);
-	--color-foreground: var(--color-soft-ivory);
-	--color-card: var(--color-deep-slate);
-	--color-card-foreground: var(--color-soft-ivory);
-	--color-popover: var(--color-deep-slate);
-	--color-popover-foreground: var(--color-soft-ivory);
-	--color-border: var(--color-slate-border);
-	--color-input: var(--color-slate-border);
-	--color-primary: var(--color-aura-lavender);
-	--color-primary-foreground: #11131b;
-	--color-secondary: var(--color-slate-elevated);
-	--color-secondary-foreground: var(--color-soft-ivory);
-	--color-muted: var(--color-slate-elevated);
-	--color-muted-foreground: var(--color-muted-silver);
-	--color-accent: var(--color-slate-elevated);
-	--color-accent-foreground: var(--color-soft-ivory);
-	--color-ring: var(--color-aura-lavender);
-
-	--radius: 0.75rem;
+	--radius: 6px;
+	--radius-sm: 6px;
+	--radius-md: 6px;
+	--radius-lg: 6px;
 }
 
 @custom-variant dark (&:is(.dark *));
 
 @layer base {
 	:root {
-		--background: #fbfbfa;
-		--foreground: #11131b;
-		--color-background: #fbfbfa;
-		--color-foreground: #11131b;
-		--color-card: #ffffff;
-		--color-card-foreground: #11131b;
-		--color-popover: #ffffff;
-		--color-popover-foreground: #11131b;
-		--color-border: #e2e1dc;
-		--color-input: #e2e1dc;
-		--color-primary: #7c5ce9;
-		--color-primary-foreground: #ffffff;
-		--color-secondary: #f0eee8;
-		--color-secondary-foreground: #1b1e29;
-		--color-muted: #f0eee8;
-		--color-muted-foreground: #6c6f7e;
-		--color-accent: #f0eee8;
-		--color-accent-foreground: #1b1e29;
-		--color-ring: #7c5ce9;
+		--bg: #ffffff;
+		--surface: #f1f3f4;
+		--text: #15181b;
+		--text-2: #5c646c;
+		--border: #dde1e4;
+		--accent: #1f4fd8;
+		--accent-fg: #ffffff;
+		--accent-hover: #1a43ba;
+		--hover: #e9ecee;
+		--active: #e0e4e7;
+		--skeleton: #e7eaec;
+		--danger: #b42318;
+		--player-bg: #0d0f12;
+
+		--background: var(--bg);
+		--foreground: var(--text);
+		--color-background: var(--bg);
+		--color-foreground: var(--text);
+		--color-surface: var(--surface);
+		--color-card: var(--bg);
+		--color-card-foreground: var(--text);
+		--color-popover: var(--bg);
+		--color-popover-foreground: var(--text);
+		--color-border: var(--border);
+		--color-input: var(--border);
+		--color-primary: var(--accent);
+		--color-primary-foreground: var(--accent-fg);
+		--color-secondary: var(--surface);
+		--color-secondary-foreground: var(--text);
+		--color-muted: var(--surface);
+		--color-muted-foreground: var(--text-2);
+		--color-accent: var(--surface);
+		--color-accent-foreground: var(--text);
+		--color-ring: var(--accent);
+		--color-destructive: var(--danger);
+		color-scheme: light;
 	}
 
 	.dark {
-		--background: var(--color-midnight-ink);
-		--foreground: var(--color-soft-ivory);
-		--color-background: var(--color-midnight-ink);
-		--color-foreground: var(--color-soft-ivory);
-		--color-card: var(--color-deep-slate);
-		--color-card-foreground: var(--color-soft-ivory);
-		--color-popover: var(--color-deep-slate);
-		--color-popover-foreground: var(--color-soft-ivory);
-		--color-border: var(--color-slate-border);
-		--color-input: var(--color-slate-border);
-		--color-primary: var(--color-aura-lavender);
-		--color-primary-foreground: #11131b;
-		--color-secondary: var(--color-slate-elevated);
-		--color-secondary-foreground: var(--color-soft-ivory);
-		--color-muted: var(--color-slate-elevated);
-		--color-muted-foreground: var(--color-muted-silver);
-		--color-accent: var(--color-slate-elevated);
-		--color-accent-foreground: var(--color-soft-ivory);
-		--color-ring: var(--color-aura-lavender);
+		--bg: #121416;
+		--surface: #1c1f23;
+		--text: #eceef0;
+		--text-2: #9ba3ab;
+		--border: #2c3137;
+		--accent: #7c9dff;
+		--accent-fg: #121416;
+		--accent-hover: #94b0ff;
+		--hover: #24282e;
+		--active: #2b3037;
+		--skeleton: #23272c;
+		--danger: #f97066;
+		--player-bg: #0a0b0d;
+		color-scheme: dark;
 	}
 
 	* {
@@ -108,33 +107,70 @@
 	}
 
 	body {
-		@apply text-foreground min-h-screen bg-background font-sans antialiased transition-colors duration-300 selection:bg-primary/25 selection:text-primary;
-		letter-spacing: -0.01em;
+		font-family: var(--font-sans);
+		font-size: 14px;
+		font-weight: 400;
+		line-height: 1.45;
+		color: var(--text);
+		background: var(--bg);
+		min-height: 100vh;
+		-webkit-font-smoothing: antialiased;
 	}
 
-	/* Editorial headlines */
-	.font-serif {
-		font-family: var(--font-serif);
+	body ::selection {
+		background: color-mix(in srgb, var(--accent) 22%, transparent);
+		color: var(--text);
 	}
 
-	/* Prevent unbroken strings from blowing out layout containers */
-	h1, h2, h3, h4, h5, h6, p, a {
+	:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
+	}
+
+	h1,
+	h2,
+	h3,
+	h4,
+	h5,
+	h6,
+	p,
+	a {
 		overflow-wrap: anywhere;
 	}
 
-	/* Cinematic scrollbar */
+	.tabular-nums {
+		font-variant-numeric: tabular-nums;
+	}
+
+	.font-serif {
+		font-family: var(--font-sans);
+	}
+
+	/* Motion under 200ms and respects reduced motion */
+	@media (prefers-reduced-motion: reduce) {
+		*,
+		*::before,
+		*::after {
+			animation-duration: 0.01ms !important;
+			animation-iteration-count: 1 !important;
+			transition-duration: 0.01ms !important;
+			scroll-behavior: auto !important;
+		}
+	}
+
+	/* Quiet monochrome scrollbar */
 	::-webkit-scrollbar {
-		width: 7px;
-		height: 7px;
+		width: 8px;
+		height: 8px;
 	}
 	::-webkit-scrollbar-track {
 		background: transparent;
 	}
 	::-webkit-scrollbar-thumb {
-		background: rgba(166, 168, 179, 0.25);
-		border-radius: 9999px;
+		background: var(--border);
+		border-radius: 6px;
 	}
 	::-webkit-scrollbar-thumb:hover {
-		background: rgba(185, 167, 245, 0.45);
+		background: var(--text-2);
 	}
 }

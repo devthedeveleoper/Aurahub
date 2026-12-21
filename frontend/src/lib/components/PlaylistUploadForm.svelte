@@ -457,8 +457,8 @@
 
 <div class="space-y-6">
 	<!-- Settings -->
-	<div class="bg-muted/20 space-y-4 rounded-2xl border p-6">
-		<h3 class="flex items-center gap-2 text-lg font-bold">
+	<div class="bg-muted/20 space-y-4 rounded-[6px] border p-6">
+		<h3 class="flex items-center gap-2 text-lg font-semibold">
 			<ListVideo class="text-muted-foreground h-5 w-5" /> Shared Playlist Settings
 		</h3>
 
@@ -515,7 +515,7 @@
 		</div>
 
 		{#if playlistOption === 'create_new'}
-			<div class="space-y-2 rounded-lg border bg-background p-4">
+			<div class="space-y-2 rounded-[6px] border bg-background p-4">
 				<label for="new-playlist-name-input" class="text-sm font-medium">New Playlist Name *</label>
 				<input
 					id="new-playlist-name-input"
@@ -533,7 +533,7 @@
 	<div class="space-y-3">
 		<div class="flex items-end justify-between">
 			<div>
-				<h3 class="text-lg font-bold">Video Queue ({items.length})</h3>
+				<h3 class="text-lg font-semibold">Video Queue ({items.length})</h3>
 				<p class="text-muted-foreground text-xs">Enter video Title and Remote URLs, or import in bulk via JSON.</p>
 			</div>
 			<button
@@ -549,21 +549,17 @@
 		<div class="max-h-[50vh] space-y-3 overflow-y-auto pr-1">
 			{#each items as item, i (item.id)}
 				<div
-					class="bg-card relative rounded-xl border p-4 {currentProcessingIndex === i
-						? 'bg-muted/30 ring-2 ring-primary/20'
-						: item.status === 'completed'
-							? 'border-green-500/30 bg-green-500/5'
-							: ''}"
+					class="bg-card relative rounded-[6px] border p-4 {currentProcessingIndex === i ? 'bg-muted/30 ring-2 ring-primary/20' : item.status === 'completed' ? 'border-green-500/30 bg-green-500/5' : ''}"
 				>
 					<div class="mb-3 flex items-center justify-between">
 						<div class="flex items-center gap-2">
 							<span
-								class="bg-muted text-muted-foreground rounded-full px-2 py-1 text-xs font-semibold"
+								class="bg-muted text-muted-foreground rounded-[6px] px-2 py-1 text-xs font-semibold"
 								>Video #{i + 1}</span
 							>
 							{#if (item as any).quality}
 								<span
-									class="bg-primary/15 text-primary rounded-full px-2 py-0.5 text-[11px] font-bold"
+									class="bg-primary/15 text-primary rounded-[6px] px-2 py-0.5 text-[11px] font-semibold"
 									>{(item as any).quality}</span
 								>
 							{/if}
@@ -588,12 +584,12 @@
 									Publishing...</span
 								>
 							{:else if item.status === 'completed'}
-								<span class="flex items-center gap-1 text-[11px] font-bold text-green-600"
+								<span class="flex items-center gap-1 text-[11px] font-semibold text-green-600"
 									><CheckCircle class="h-3 w-3" /> Completed</span
 								>
 							{:else if item.status === 'error'}
 								<span
-									class="flex items-center gap-1 text-[11px] font-bold text-red-500"
+									class="flex items-center gap-1 text-[11px] font-semibold text-red-500"
 									title={item.error}><XCircle class="h-3 w-3" /> Failed</span
 								>
 							{/if}
@@ -627,9 +623,9 @@
 					</div>
 
 					{#if currentProcessingIndex === i && item.status === 'downloading'}
-						<div class="bg-secondary mt-3 h-1.5 w-full overflow-hidden rounded-full">
+						<div class="bg-secondary mt-3 h-1.5 w-full overflow-hidden rounded-[6px]">
 							<div
-								class="h-full bg-primary transition-all duration-300"
+								class="h-full bg-primary transition-all duration-150"
 								style="width: {item.progress}%"
 							></div>
 						</div>
@@ -644,7 +640,7 @@
 		{#if !isRunning}
 			<button
 				onclick={addRow}
-				class="hover:bg-muted/50 text-muted-foreground flex h-10 w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed text-sm font-semibold transition-colors"
+				class="hover:bg-muted/50 text-muted-foreground flex h-10 w-full items-center justify-center gap-2 rounded-[6px] border-2 border-dashed text-sm font-semibold transition-colors"
 			>
 				<Plus class="h-4 w-4" /> Add Another Video
 			</button>
@@ -652,18 +648,18 @@
 	</div>
 
 	{#if isRunning}
-		<div class="bg-muted/50 space-y-2 rounded-xl border p-4">
-			<div class="flex justify-between text-xs font-bold">
+		<div class="bg-muted/50 space-y-2 rounded-[6px] border p-4">
+			<div class="flex justify-between text-xs font-semibold">
 				<span>Overall Progress</span>
 				<span>{completedCount} / {validCount} ({overallPercent}%)</span>
 			</div>
-			<div class="bg-secondary h-2.5 w-full overflow-hidden rounded-full">
+			<div class="bg-secondary h-2.5 w-full overflow-hidden rounded-[6px]">
 				<div
-					class="h-full bg-primary transition-all duration-500"
+					class="h-full bg-primary transition-all duration-150"
 					style="width: {overallPercent}%"
 				></div>
 			</div>
-			<p class="text-muted-foreground animate-pulse text-center text-xs">
+			<p class="text-muted-foreground text-center text-xs">
 				Processing... please keep this tab open.
 			</p>
 		</div>
@@ -671,7 +667,7 @@
 
 	{#if !isRunning && createdPlaylist && completedCount > 0}
 		<div
-			class="flex items-center justify-between rounded-xl border border-green-200 bg-green-50 p-4 text-green-700"
+			class="flex items-center justify-between rounded-[6px] border border-green-200 bg-green-50 p-4 text-green-700"
 		>
 			<span class="flex items-center gap-2 text-sm font-semibold"
 				><CheckCircle class="h-5 w-5" /> Playlist "{createdPlaylist.title || newPlaylistTitle}" is
@@ -679,7 +675,7 @@
 			>
 			<a
 				href={`/playlist/${createdPlaylist.id || createdPlaylist._id}`}
-				class="rounded-md bg-white px-4 py-1.5 text-sm font-medium text-green-700 shadow-sm hover:bg-green-50"
+				class="rounded-md bg-white px-4 py-1.5 text-sm font-medium text-green-700 hover:bg-green-50"
 				>View</a
 			>
 		</div>
@@ -689,7 +685,7 @@
 		{#if isRunning}
 			<button
 				onclick={stopUpload}
-				class="flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-red-500 font-bold text-white transition-colors hover:bg-red-600"
+				class="flex h-12 w-full items-center justify-center gap-2 rounded-[6px] bg-red-500 font-semibold text-white transition-colors hover:bg-red-600"
 			>
 				<Square class="h-4 w-4 fill-current" /> Stop Uploads
 			</button>
@@ -697,7 +693,7 @@
 			<button
 				onclick={startUpload}
 				disabled={validCount === 0}
-				class="text-primary-foreground flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-primary font-bold transition-colors hover:bg-primary/90 disabled:opacity-50"
+				class="text-primary-foreground flex h-12 w-full items-center justify-center gap-2 rounded-[6px] bg-primary font-semibold transition-colors hover:bg-primary/90 disabled:opacity-50"
 			>
 				<Play class="h-4 w-4 fill-current" /> Start Playlist Upload {validCount > 0
 					? `(${validCount})`
@@ -709,20 +705,20 @@
 
 {#if showPasteModal}
 	<div
-		class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+		class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
 		role="dialog"
 		aria-modal="true"
 	>
 		<div
-			class="bg-card animate-in fade-in zoom-in-95 w-full max-w-2xl overflow-hidden rounded-2xl border shadow-2xl duration-200"
+			class="bg-card animate-in fade-in zoom-in-95 w-full max-w-2xl overflow-hidden rounded-[6px] border duration-150"
 		>
 			<div class="flex items-center justify-between border-b px-6 py-4">
 				<div class="flex items-center gap-2.5">
-					<div class="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
+					<div class="flex h-9 w-9 items-center justify-center rounded-[6px] bg-primary/10 text-primary">
 						<FileJson class="h-5 w-5" />
 					</div>
 					<div>
-						<h3 class="text-lg font-bold">Import Videos from JSON</h3>
+						<h3 class="text-lg font-semibold">Import Videos from JSON</h3>
 						<p class="text-muted-foreground text-xs">
 							Maps <code>movieTitle</code> &rarr; Title and <code>downloadLink</code> &rarr; Video URL.
 						</p>
@@ -784,13 +780,13 @@
 						rows="9"
 						bind:value={rawPastedText}
 						placeholder={`[\n  {\n    "movieTitle": "Download VisionQuest S01E01 1080p...",\n    "downloadLink": "https://pixeldrain.dev/u/negn6f",\n    "qualitySelected": "1080p"\n  }\n]`}
-						class="bg-muted/40 custom-scrollbar w-full resize-none rounded-xl border p-3.5 font-mono text-xs leading-relaxed outline-none focus:ring-2 focus:ring-primary/20"
+						class="bg-muted/40 custom-scrollbar w-full resize-none rounded-[6px] border p-3.5 font-mono text-xs leading-relaxed outline-none focus:ring-2 focus:ring-primary/20"
 					></textarea>
 				</div>
 
 				<!-- Live Parser Feedback & Preview -->
 				{#if parsedData.format === 'json' && parsedData.count > 0}
-					<div class="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs">
+					<div class="rounded-[6px] border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs">
 						<div class="mb-2 flex items-center justify-between font-semibold text-emerald-600 dark:text-emerald-400">
 							<div class="flex items-center gap-1.5">
 								<CheckCircle2 class="h-4 w-4 shrink-0" />
@@ -799,7 +795,7 @@
 							<span class="text-[11px] opacity-80">JSON array parsed</span>
 						</div>
 
-						<div class="custom-scrollbar max-h-32 space-y-1.5 overflow-y-auto rounded-lg border border-emerald-500/20 bg-background/80 p-2 font-mono">
+						<div class="custom-scrollbar max-h-32 space-y-1.5 overflow-y-auto rounded-[6px] border border-emerald-500/20 bg-background/80 p-2 font-mono">
 							{#each parsedData.items.slice(0, 5) as preview, idx}
 								<div class="flex items-center justify-between gap-2 border-b border-border/40 py-1 last:border-0">
 									<div class="flex min-w-0 items-center gap-2">
@@ -807,7 +803,7 @@
 										<span class="truncate font-medium text-foreground">{preview.title}</span>
 									</div>
 									{#if (preview as any).quality}
-										<span class="shrink-0 rounded bg-primary/20 px-1.5 py-0.5 text-[10px] font-bold text-primary font-sans">
+										<span class="shrink-0 rounded bg-primary/20 px-1.5 py-0.5 text-[10px] font-semibold text-primary font-sans">
 											{(preview as any).quality}
 										</span>
 									{/if}
@@ -821,12 +817,12 @@
 						</div>
 					</div>
 				{:else if parsedData.error && rawPastedText.trim()}
-					<div class="flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
+					<div class="flex items-center gap-2 rounded-[6px] border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
 						<AlertCircle class="h-4 w-4 shrink-0" />
 						<span>{parsedData.error}</span>
 					</div>
 				{:else if parsedData.format === 'text' && parsedData.count > 0}
-					<div class="flex items-center justify-between rounded-xl border border-blue-500/30 bg-blue-500/10 p-3 text-xs text-blue-600 dark:text-blue-400">
+					<div class="flex items-center justify-between rounded-[6px] border border-blue-500/30 bg-blue-500/10 p-3 text-xs text-blue-600 dark:text-blue-400">
 						<div class="flex items-center gap-1.5">
 							<CheckCircle2 class="h-4 w-4 shrink-0" />
 							<span>Detected {parsedData.count} URL{parsedData.count === 1 ? '' : 's'} from plain text</span>
@@ -847,7 +843,7 @@
 					<button
 						type="button"
 						onclick={() => (showPasteModal = false)}
-						class="hover:bg-muted rounded-lg px-4 py-2 text-xs font-semibold transition-colors"
+						class="hover:bg-muted rounded-[6px] px-4 py-2 text-xs font-semibold transition-colors"
 					>
 						Cancel
 					</button>
@@ -855,7 +851,7 @@
 						type="button"
 						onclick={handleBatchPaste}
 						disabled={parsedData.count === 0}
-						class="text-primary-foreground flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-xs font-semibold shadow-sm transition-all hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+						class="text-primary-foreground flex items-center gap-1.5 rounded-[6px] bg-primary px-4 py-2 text-xs font-semibold transition-all hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
 					>
 						<Plus class="h-3.5 w-3.5" />
 						Import {parsedData.count > 0 ? `(${parsedData.count}) Videos` : 'Videos'}

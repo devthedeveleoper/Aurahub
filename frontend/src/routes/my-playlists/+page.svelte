@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { fetchApi } from '#lib/api';
-	import { ListVideo, Plus, Trash2, Edit } from 'lucide-svelte';
+	import { ListVideo, Plus, Trash2 } from 'lucide-svelte';
 	import { createQuery, createMutation, useQueryClient } from '@tanstack/svelte-query';
 	import { Skeleton } from '#lib/components/ui/skeleton';
 	import { Button } from '#lib/components/ui/button';
@@ -41,12 +41,8 @@
 
 	const deletePlaylistMutation = createMutation(
 		() => ({
-			mutationFn: async (id: string) => {
-				return await fetchApi(`/playlists/${id}`, { method: 'DELETE' });
-			},
-			onSuccess: () => {
-				queryClient.invalidateQueries({ queryKey: ['playlists'] });
-			}
+			mutationFn: async (id: string) => await fetchApi(`/playlists/${id}`, { method: 'DELETE' }),
+			onSuccess: () => queryClient.invalidateQueries({ queryKey: ['playlists'] })
 		}),
 		() => queryClient
 	);
@@ -59,154 +55,109 @@
 	function handleDelete(e: Event, id: string) {
 		e.preventDefault();
 		e.stopPropagation();
-		if (confirm('Are you sure you want to delete this playlist?')) {
-			deletePlaylistMutation.mutate(id);
-		}
+		if (confirm('Delete this playlist?')) deletePlaylistMutation.mutate(id);
 	}
 </script>
 
 <svelte:head>
-	<title>My Playlists - Aurahub</title>
+	<title>Playlists - Aurahub</title>
 </svelte:head>
 
-<div class="space-y-4 px-4 md:space-y-6 md:px-0">
-	<div class="flex items-center justify-between border-b border-slate-border/60 pt-2 pb-4 md:pt-0">
-		<div class="flex items-center gap-3">
-			<div class="flex h-10 w-10 items-center justify-center rounded-xl bg-aura-lavender/10 text-aura-lavender">
-				<ListVideo class="h-5 w-5" />
-			</div>
-			<div>
-				<h1 class="text-xl font-bold tracking-tight text-soft-ivory md:text-2xl font-serif">My Playlists</h1>
-				<p class="text-xs text-muted-silver md:text-sm">Organize and curate your favorite content collections</p>
-			</div>
+<div class="space-y-5 pb-8">
+	<div class="flex items-center justify-between gap-3 border-b border-[var(--border)] pb-3">
+		<div>
+			<h1 class="text-xl font-semibold text-[var(--text)]">Playlists</h1>
+			<p class="mt-0.5 text-xs text-[var(--text-2)]">Your video collections</p>
 		</div>
-		<Button size="sm" class="rounded-full bg-aura-lavender text-midnight-ink font-semibold hover:bg-aura-lavender/90 shadow-sm" onclick={() => (isCreating = !isCreating)}>
-			<Plus class="mr-1.5 h-4 w-4" /> New Playlist
+		<Button size="sm" onclick={() => (isCreating = !isCreating)}>
+			<Plus class="h-3.5 w-3.5" />
+			New playlist
 		</Button>
 	</div>
 
 	{#if isCreating}
-		<div class="animate-in slide-in-from-top-2 rounded-2xl border border-slate-border/80 bg-deep-slate p-5 shadow-xl">
-			<h3 class="mb-3 font-semibold text-soft-ivory">Create New Playlist</h3>
-			<div class="flex flex-col gap-3 sm:flex-row">
-				<Input
-					type="text"
-					bind:value={newPlaylistName}
-					placeholder="Playlist title"
-					class="flex-1 rounded-xl border-slate-border/80 bg-midnight-ink/60 text-soft-ivory placeholder:text-muted-silver/50 focus-visible:ring-aura-lavender"
-					disabled={createPlaylistMutation.isPending}
-				/>
-				<div class="flex justify-end gap-2">
-					<Button
-						variant="outline"
-						class="rounded-xl border-slate-border text-muted-silver hover:bg-slate-elevated hover:text-soft-ivory"
-						onclick={() => (isCreating = false)}
-						disabled={createPlaylistMutation.isPending}
-					>
-						Cancel
-					</Button>
-					<Button
-						class="rounded-xl bg-aura-lavender text-midnight-ink font-semibold hover:bg-aura-lavender/90"
-						onclick={handleCreate}
-						disabled={!newPlaylistName.trim() || createPlaylistMutation.isPending}
-					>
-						Create
-					</Button>
-				</div>
+		<form
+			onsubmit={(e) => {
+				e.preventDefault();
+				handleCreate();
+			}}
+			class="flex flex-col gap-2 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] p-3 sm:flex-row"
+		>
+			<Input
+				type="text"
+				bind:value={newPlaylistName}
+				placeholder="Playlist title"
+				disabled={createPlaylistMutation.isPending}
+				class="flex-1"
+			/>
+			<div class="flex justify-end gap-2">
+				<Button variant="outline" size="sm" onclick={() => (isCreating = false)} disabled={createPlaylistMutation.isPending}>
+					Cancel
+				</Button>
+				<Button type="submit" size="sm" disabled={!newPlaylistName.trim() || createPlaylistMutation.isPending}>
+					Create
+				</Button>
 			</div>
-		</div>
+		</form>
 	{/if}
 
 	{#if playlistsQuery.isPending}
-		<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3 xl:grid-cols-4">
+		<div class="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" aria-busy="true">
 			{#each Array(4) as _}
-				<div class="flex animate-pulse flex-col space-y-3 rounded-2xl border border-slate-border/30 bg-deep-slate/30 p-3">
-					<Skeleton class="aspect-video w-full rounded-xl bg-slate-elevated" />
-					<Skeleton class="h-5 w-3/4 rounded-lg bg-slate-elevated" />
-					<Skeleton class="h-4 w-1/2 rounded-lg bg-slate-elevated" />
+				<div class="flex flex-col gap-2">
+					<Skeleton class="aspect-video w-full" />
+					<Skeleton class="h-3.5 w-3/4" />
+					<Skeleton class="h-3 w-1/3" />
 				</div>
 			{/each}
 		</div>
 	{:else if playlistsQuery.isError}
-		<div class="flex flex-col items-center justify-center py-12 text-center">
-			<div class="rounded-2xl border border-destructive/30 bg-destructive/10 p-6 text-destructive">
-				<p>{playlistsQuery.error.message || 'Failed to load playlists.'}</p>
-				<Button variant="outline" class="mt-4 rounded-full border-destructive/40" onclick={() => playlistsQuery.refetch()}
-					>Try again</Button
-				>
-			</div>
+		<div class="max-w-lg border-y border-[var(--border)] py-8" role="alert">
+			<h2 class="text-base font-semibold text-[var(--danger)]">Could not load playlists</h2>
+			<p class="mt-1 text-sm text-[var(--text-2)]">{playlistsQuery.error.message}</p>
+			<Button variant="outline" size="sm" class="mt-3" onclick={() => playlistsQuery.refetch()}>Retry</Button>
 		</div>
 	{:else if !playlistsQuery.data || playlistsQuery.data.length === 0}
-		<div
-			class="mx-4 flex flex-col items-center justify-center rounded-3xl border border-dashed border-slate-border/80 bg-deep-slate/20 py-16 text-center md:mx-0 md:py-24"
-		>
-			<div class="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-deep-slate text-muted-silver">
-				<ListVideo class="h-7 w-7 opacity-60" />
-			</div>
-			<h2 class="mb-2 text-lg font-bold text-soft-ivory md:text-xl">No playlists yet</h2>
-			<p class="max-w-sm px-4 text-sm text-muted-silver md:text-base">
-				Create a playlist to organize and share your favorite videos.
-			</p>
-			<Button variant="default" class="mt-6 rounded-full bg-aura-lavender text-midnight-ink font-semibold hover:bg-aura-lavender/90 shadow-md shadow-aura-lavender/20" onclick={() => (isCreating = true)}>
-				<Plus class="mr-2 h-4 w-4" /> Create Playlist
-			</Button>
+		<div class="max-w-lg border-y border-[var(--border)] py-8">
+			<h2 class="text-base font-semibold text-[var(--text)]">No playlists yet</h2>
+			<p class="mt-1 text-sm text-[var(--text-2)]">Create a playlist to group videos.</p>
+			<Button size="sm" class="mt-3" onclick={() => (isCreating = true)}>New playlist</Button>
 		</div>
 	{:else}
-		<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3 xl:grid-cols-4">
-			{#each playlistsQuery.data as playlist}
-				<a
-					href={`/playlist/${playlist.id}`}
-					class="group relative flex flex-col overflow-hidden rounded-2xl border border-slate-border/40 bg-deep-slate/30 p-2.5 transition-all hover:border-aura-lavender/40 hover:bg-deep-slate/80 shadow-md min-w-0"
-				>
-					<div class="relative aspect-video w-full overflow-hidden rounded-xl bg-slate-elevated">
+		<div class="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+			{#each playlistsQuery.data as playlist (playlist.id)}
+				<a href={`/playlist/${playlist.id}`} class="group relative flex min-w-0 flex-col gap-2 rounded-[6px]">
+					<div class="relative aspect-video w-full overflow-hidden rounded-[6px] bg-[var(--surface)]">
 						{#if playlist.thumbnail}
-							<img
-								src={playlist.thumbnail}
-								alt={playlist.title}
-								class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-							/>
+							<img src={playlist.thumbnail} alt={playlist.title} class="h-full w-full object-cover" />
 						{:else}
-							<div class="flex h-full w-full items-center justify-center bg-gradient-to-br from-deep-slate to-slate-elevated">
-								<ListVideo class="h-10 w-10 text-muted-silver/40" />
+							<div class="flex h-full w-full items-center justify-center text-[var(--text-2)]">
+								<ListVideo class="h-6 w-6" />
 							</div>
 						{/if}
-						<div
-							class="absolute inset-0 flex items-center justify-center bg-midnight-ink/60 opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100"
-						>
-							<span class="flex items-center gap-2 text-xs font-semibold text-soft-ivory drop-shadow-md">
-								<ListVideo class="h-4 w-4 text-aura-lavender" /> View Full Playlist
-							</span>
-						</div>
-					</div>
-					<div class="relative flex flex-1 flex-col p-2 pt-3 min-w-0 overflow-hidden">
-						<h3
-							class="line-clamp-1 text-base font-semibold text-soft-ivory transition-colors group-hover:text-aura-lavender md:text-lg break-words [overflow-wrap:anywhere]"
-							title={playlist.title}
-						>
-							{playlist.title}
-						</h3>
-						<p class="mt-1 text-xs text-muted-silver md:text-sm">
+						<span class="absolute right-1.5 bottom-1.5 rounded-[6px] bg-[#121416]/85 px-1.5 py-0.5 text-xs font-medium tabular-nums text-[#eceef0]">
 							{playlist.videoCount || playlist.videos?.length || 0} videos
-						</p>
-						<div class="mt-2 flex items-center gap-2">
-							<span class="rounded-full border border-slate-border/60 bg-slate-elevated px-2 py-0.5 text-[10px] font-semibold text-muted-silver">
+						</span>
+					</div>
+					<div class="flex items-start justify-between gap-2 min-w-0">
+						<div class="min-w-0 flex-1">
+							<h3 class="truncate text-sm font-semibold text-[var(--text)] transition-colors duration-150 group-hover:text-[var(--accent)]" title={playlist.title}>
+								{playlist.title}
+							</h3>
+							<p class="text-xs text-[var(--text-2)]">
 								{playlist.visibility === 'private' ? 'Private' : 'Public'}
-							</span>
+							</p>
 						</div>
-
-						<div
-							class="absolute top-3 right-2 flex gap-1 opacity-100 transition-opacity group-hover:opacity-100 md:opacity-0"
+						<Button
+							variant="ghost"
+							size="icon-xs"
+							class="text-[var(--text-2)] hover:text-[var(--danger)]"
+							onclick={(e: MouseEvent) => handleDelete(e, playlist.id)}
+							title="Delete playlist"
+							aria-label="Delete playlist"
 						>
-							<Button
-								variant="ghost"
-								size="icon"
-								class="h-8 w-8 rounded-full text-muted-silver hover:bg-destructive/10 hover:text-destructive"
-								onclick={(e: MouseEvent) => handleDelete(e, playlist.id)}
-								title="Delete Playlist"
-							>
-								<Trash2 class="h-4 w-4" />
-							</Button>
-						</div>
+							<Trash2 class="h-3.5 w-3.5" />
+						</Button>
 					</div>
 				</a>
 			{/each}

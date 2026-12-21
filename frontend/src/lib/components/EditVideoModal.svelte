@@ -180,15 +180,15 @@
 </script>
 
 <Dialog bind:open>
-	<DialogContent class="max-h-[90vh] overflow-y-auto rounded-3xl border border-slate-border/80 bg-deep-slate/95 text-soft-ivory shadow-2xl backdrop-blur-2xl sm:max-w-[620px]">
+	<DialogContent class="max-h-[90vh] overflow-y-auto rounded-[6px] border border-slate-border/80 bg-[var(--surface)] text-[var(--text)] sm:max-w-[620px]">
 		<DialogHeader class="border-b border-slate-border/60 pb-4">
 			<div class="flex items-center gap-2.5">
-				<div class="flex h-9 w-9 items-center justify-center rounded-xl bg-aura-lavender/10 text-aura-lavender">
+				<div class="flex h-9 w-9 items-center justify-center rounded-[6px] bg-aura-lavender/10 text-[var(--accent)]">
 					<Edit class="h-5 w-5" />
 				</div>
 				<div>
-					<DialogTitle class="text-lg font-bold text-soft-ivory font-serif">Edit Video Details</DialogTitle>
-					<DialogDescription class="mt-0.5 text-xs text-muted-silver">
+					<DialogTitle class="text-lg font-semibold text-[var(--text)]">Edit Video Details</DialogTitle>
+					<DialogDescription class="mt-0.5 text-xs text-[var(--text-2)]">
 						Update video metadata, category, tags, and audience settings in-place.
 					</DialogDescription>
 				</div>
@@ -197,7 +197,7 @@
 
 		{#if error}
 			<div
-				class="bg-destructive/10 text-destructive mt-4 flex items-center justify-between rounded-xl p-3 text-xs font-semibold"
+				class="bg-destructive/10 text-destructive mt-4 flex items-center justify-between rounded-[6px] p-3 text-xs font-semibold"
 			>
 				<span>{error}</span>
 				<button type="button" onclick={() => (error = '')}><X class="h-3.5 w-3.5" /></button>
@@ -206,7 +206,7 @@
 
 		{#if successMsg}
 			<div
-				class="mt-4 flex items-center gap-2 rounded-xl bg-emerald-500/10 p-3 text-xs font-semibold text-emerald-600 dark:text-emerald-400"
+				class="mt-4 flex items-center gap-2 rounded-[6px] bg-emerald-500/10 p-3 text-xs font-semibold text-emerald-600 dark:text-emerald-400"
 			>
 				<CheckCircle2 class="h-4 w-4" />
 				<span>{successMsg}</span>
@@ -286,18 +286,18 @@
 				</div>
 
 				<div
-					class="border-input focus-within:ring-2 focus-within:ring-primary focus-within:border-primary flex min-h-[42px] w-full flex-wrap items-center gap-1.5 rounded-xl border bg-background/50 p-2 text-xs transition-all"
+					class="border-input focus-within:ring-2 focus-within:ring-primary focus-within:border-primary flex min-h-[42px] w-full flex-wrap items-center gap-1.5 rounded-[6px] border bg-background/50 p-2 text-xs transition-all"
 				>
 					{#each tags as tag (tag)}
 						<span
-							class="inline-flex items-center gap-1 rounded-lg border border-primary/30 bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary transition-all animate-in zoom-in-95 duration-150"
+							class="inline-flex items-center gap-1 rounded-[6px] border border-primary/30 bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary transition-all animate-in zoom-in-95 duration-150"
 						>
 							<span>#{tag}</span>
 							<button
 								type="button"
 								onclick={() => removeTag(tag)}
 								disabled={updateMutation.isPending}
-								class="text-primary/70 hover:text-primary hover:bg-primary/20 -mr-0.5 ml-0.5 rounded-full p-0.5 transition-colors"
+								class="text-primary/70 hover:text-primary hover:bg-primary/20 -mr-0.5 ml-0.5 rounded-[6px] p-0.5 transition-colors"
 								title={`Remove #${tag}`}
 							>
 								<X class="h-3 w-3" />
@@ -346,7 +346,7 @@
 			</div>
 
 			<!-- 18+ Adult Content Toggle Card -->
-			<div class="border-border/80 bg-muted/20 rounded-xl border p-3.5 transition-colors">
+			<div class="border-border/80 bg-muted/20 rounded-[6px] border p-3.5 transition-colors">
 				<label for="isAdultModal" class="flex cursor-pointer items-start gap-3">
 					<input
 						type="checkbox"
@@ -360,7 +360,7 @@
 							<span class="text-xs font-semibold text-foreground">18+ Mature Content</span>
 							{#if isAdult}
 								<span
-									class="inline-flex items-center gap-1 rounded border border-amber-500/30 bg-amber-500/15 px-1.5 py-0.2 font-mono text-[10px] font-bold text-amber-500"
+									class="inline-flex items-center gap-1 rounded border border-amber-500/30 bg-amber-500/15 px-1.5 py-0.2 font-mono text-[10px] font-semibold text-amber-500"
 								>
 									<ShieldAlert class="h-3 w-3" /> RESTRICTED
 								</span>
@@ -378,7 +378,7 @@
 				<Label class="text-xs font-semibold">Custom Thumbnail</Label>
 				<div class="flex items-center gap-4">
 					{#if thumbnailPreview}
-						<div class="bg-muted relative h-14 w-24 shrink-0 overflow-hidden rounded-lg border shadow-sm">
+						<div class="bg-muted relative h-14 w-24 shrink-0 overflow-hidden rounded-[6px] border">
 							<img src={thumbnailPreview} alt="Thumbnail preview" class="h-full w-full object-cover" />
 						</div>
 					{/if}
@@ -410,7 +410,7 @@
 					type="button"
 					variant="outline"
 					size="sm"
-					class="rounded-full border-slate-border text-soft-ivory hover:bg-slate-elevated text-xs font-semibold"
+					class="rounded-[6px] border-[var(--border)] text-[var(--text)] hover:bg-slate-elevated text-xs font-semibold"
 					onclick={() => (open = false)}
 					disabled={updateMutation.isPending}
 				>
@@ -420,7 +420,7 @@
 					type="submit"
 					size="sm"
 					disabled={updateMutation.isPending}
-					class="rounded-full bg-aura-lavender text-midnight-ink font-bold hover:bg-aura-lavender/90 shadow-md shadow-aura-lavender/20 text-xs px-5"
+					class="rounded-[6px] bg-[var(--accent)] text-[var(--accent-fg)] font-semibold hover:bg-aura-lavender/90 shadow-aura-lavender/20 text-xs px-5"
 				>
 					{#if updateMutation.isPending}
 						<Loader2 class="mr-2 h-4 w-4 animate-spin" /> Saving Changes...

@@ -265,47 +265,24 @@
 <!-- Real-time Toast Banner -->
 {#if toastNotification}
 	<div
-		class="fixed top-20 right-4 z-[9999] max-w-sm w-full bg-card/95 backdrop-blur-md text-card-foreground border border-primary/30 rounded-2xl p-3.5 shadow-2xl flex items-start gap-3 animate-in fade-in slide-in-from-top-4 duration-300"
+		class="fixed top-16 right-4 z-[9999] flex w-full max-w-sm items-start gap-2.5 rounded-[6px] border border-[var(--border)] bg-[var(--bg)] p-3 text-[var(--text)]"
+		role="status"
 	>
-		<!-- Avatar + Type Badge -->
-		<div class="relative shrink-0">
-			<img
-				src={toastNotification.sender?.avatar ||
-					`https://api.dicebear.com/7.x/identicon/svg?seed=${toastNotification.sender?.username || 'user'}`}
-				alt={toastNotification.sender?.username || 'User'}
-				class="w-10 h-10 rounded-full border border-border object-cover bg-muted"
-			/>
-			<div
-				class="absolute -bottom-1 -right-1 p-0.5 rounded-full text-white shadow-sm {toastNotification.type ===
-				'like'
-					? 'bg-red-500'
-					: toastNotification.type === 'comment'
-						? 'bg-blue-500'
-						: toastNotification.type === 'reply'
-							? 'bg-indigo-500'
-							: 'bg-primary'}"
-			>
-				{#if toastNotification.type === 'like'}
-					<Heart class="w-3 h-3 fill-current" />
-				{:else if toastNotification.type === 'comment'}
-					<MessageSquare class="w-3 h-3 fill-current" />
-				{:else if toastNotification.type === 'reply'}
-					<Reply class="w-3 h-3" />
-				{:else}
-					<Video class="w-3 h-3" />
-				{/if}
-			</div>
-		</div>
+		<img
+			src={toastNotification.sender?.avatar ||
+				`https://api.dicebear.com/7.x/identicon/svg?seed=${toastNotification.sender?.username || 'user'}`}
+			alt={toastNotification.sender?.username || 'User'}
+			class="h-8 w-8 shrink-0 rounded-full border border-[var(--border)] object-cover"
+		/>
 
-		<!-- Content -->
 		<button
 			type="button"
-			class="flex-1 min-w-0 cursor-pointer text-left bg-transparent border-0 p-0"
+			class="min-w-0 flex-1 cursor-pointer border-0 bg-transparent p-0 text-left"
 			onclick={() => handleNotificationClick(toastNotification)}
 		>
-			<p class="text-xs font-semibold text-foreground truncate">
-				@{toastNotification.sender?.username || 'Someone'}
-				<span class="font-normal text-muted-foreground ml-1">
+			<p class="truncate text-xs font-semibold text-[var(--text)]">
+				{toastNotification.sender?.username || 'Someone'}
+				<span class="ml-1 font-normal text-[var(--text-2)]">
 					{#if toastNotification.type === 'like'}
 						liked your video
 					{:else if toastNotification.type === 'comment'}
@@ -320,25 +297,24 @@
 				</span>
 			</p>
 			{#if toastNotification.comment?.text}
-				<p class="text-xs text-muted-foreground line-clamp-1 mt-0.5 italic">
+				<p class="mt-0.5 line-clamp-1 text-xs text-[var(--text-2)]">
 					"{toastNotification.comment.text}"
 				</p>
 			{:else if toastNotification.video?.title}
-				<p class="text-xs text-muted-foreground line-clamp-1 mt-0.5">
+				<p class="mt-0.5 line-clamp-1 text-xs text-[var(--text-2)]">
 					{toastNotification.video.title}
 				</p>
 			{/if}
-			<span class="text-[10px] text-primary font-medium mt-1 inline-block">Just now &bull; Click to view</span>
+			<span class="mt-0.5 inline-block text-xs font-medium text-[var(--accent)]">View</span>
 		</button>
 
-		<!-- Dismiss button -->
 		<button
 			type="button"
 			onclick={() => (toastNotification = null)}
-			class="text-muted-foreground hover:text-foreground p-1 rounded-full hover:bg-muted shrink-0"
-			aria-label="Dismiss toast"
+			class="shrink-0 cursor-pointer rounded-[6px] p-1 text-[var(--text-2)] hover:bg-[var(--surface)] hover:text-[var(--text)]"
+			aria-label="Dismiss notification"
 		>
-			<X class="w-4 h-4" />
+			<X class="h-3.5 w-3.5" />
 		</button>
 	</div>
 {/if}
@@ -348,14 +324,14 @@
 	<button
 		type="button"
 		onclick={toggleDropdown}
-		class="relative rounded-full p-2 text-muted-silver transition-colors hover:bg-deep-slate hover:text-soft-ivory focus:outline-none"
+		class="relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-[6px] text-[var(--text)] transition-colors duration-150 hover:bg-[var(--surface)]"
 		aria-label="Notifications"
 		title="Notifications"
 	>
-		<Bell class="h-5 w-5" />
+		<Bell class="h-4 w-4" />
 		{#if unreadCount > 0}
 			<span
-				class="absolute top-1 right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-aura-lavender px-1 text-[10px] font-bold text-midnight-ink shadow-sm animate-in zoom-in-75"
+				class="absolute top-1 right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--accent)] px-1 text-[10px] font-semibold tabular-nums text-[var(--accent-fg)]"
 			>
 				{unreadCount > 9 ? '9+' : unreadCount}
 			</span>
@@ -365,15 +341,15 @@
 	<!-- Dropdown Popover -->
 	{#if isOpen}
 		<div
-			class="absolute right-0 mt-2 w-80 sm:w-96 rounded-3xl border border-slate-border/80 bg-deep-slate/95 text-soft-ivory shadow-2xl z-50 overflow-hidden backdrop-blur-2xl animate-in fade-in slide-in-from-top-2 duration-200"
+			class="absolute right-0 z-50 mt-1.5 w-80 overflow-hidden rounded-[6px] border border-[var(--border)] bg-[var(--bg)] text-[var(--text)] sm:w-96"
 		>
 			<!-- Header -->
-			<div class="flex items-center justify-between border-b border-slate-border/60 px-4 py-3 bg-midnight-ink/40">
+			<div class="flex items-center justify-between border-b border-[var(--border)] bg-[var(--surface)] px-3 py-2.5">
 				<div class="flex items-center gap-2">
-					<h3 class="font-bold text-sm text-soft-ivory">Notifications</h3>
+					<h3 class="text-sm font-semibold text-[var(--text)]">Notifications</h3>
 					{#if unreadCount > 0}
-						<span class="rounded-full bg-aura-lavender/20 px-2 py-0.5 text-[10px] font-bold text-aura-lavender">
-							{unreadCount} new
+						<span class="text-xs font-medium tabular-nums text-[var(--text-2)]">
+							{unreadCount} unread
 						</span>
 					{/if}
 				</div>
@@ -384,8 +360,9 @@
 							type="button"
 							onclick={handleMarkAllRead}
 							disabled={markAllReadMutation.isPending}
-							class="text-muted-silver hover:text-aura-lavender hover:bg-slate-elevated rounded-full p-1.5 text-xs transition-colors"
+							class="cursor-pointer rounded-[6px] p-1.5 text-[var(--text-2)] transition-colors duration-150 hover:bg-[var(--hover)] hover:text-[var(--text)]"
 							title="Mark all as read"
+							aria-label="Mark all as read"
 						>
 							<CheckCheck class="h-4 w-4" />
 						</button>
@@ -395,8 +372,9 @@
 							type="button"
 							onclick={handleClearAll}
 							disabled={clearAllMutation.isPending}
-							class="text-muted-silver hover:text-destructive hover:bg-destructive/10 rounded-full p-1.5 text-xs transition-colors"
+							class="cursor-pointer rounded-[6px] p-1.5 text-[var(--text-2)] transition-colors duration-150 hover:bg-[var(--hover)] hover:text-[var(--danger)]"
 							title="Clear all notifications"
+							aria-label="Clear all notifications"
 						>
 							<Trash2 class="h-4 w-4" />
 						</button>
@@ -405,46 +383,41 @@
 			</div>
 
 			<!-- Filter Tabs -->
-			<div class="flex border-b border-slate-border/60 px-4 bg-midnight-ink/20 text-xs font-medium">
+			<div class="flex border-b border-[var(--border)] px-3 text-xs font-medium">
 				<button
 					type="button"
 					onclick={() => (activeFilter = 'all')}
-					class="py-2.5 px-3 border-b-2 transition-colors {activeFilter === 'all'
-						? 'border-aura-lavender text-aura-lavender font-bold'
-						: 'border-transparent text-muted-silver hover:text-soft-ivory'}"
+					class="cursor-pointer border-b-2 px-2.5 py-2 tabular-nums transition-colors duration-150 {activeFilter === 'all'
+						? 'border-[var(--accent)] font-semibold text-[var(--text)]'
+						: 'border-transparent text-[var(--text-2)] hover:text-[var(--text)]'}"
 				>
 					All ({notifications.length})
 				</button>
 				<button
 					type="button"
 					onclick={() => (activeFilter = 'unread')}
-					class="py-2.5 px-3 border-b-2 transition-colors {activeFilter === 'unread'
-						? 'border-aura-lavender text-aura-lavender font-bold'
-						: 'border-transparent text-muted-silver hover:text-soft-ivory'}"
+					class="cursor-pointer border-b-2 px-2.5 py-2 tabular-nums transition-colors duration-150 {activeFilter === 'unread'
+						? 'border-[var(--accent)] font-semibold text-[var(--text)]'
+						: 'border-transparent text-[var(--text-2)] hover:text-[var(--text)]'}"
 				>
 					Unread ({unreadCount})
 				</button>
 			</div>
 
 			<!-- Notifications List -->
-			<div class="max-h-[420px] overflow-y-auto divide-y divide-slate-border/40">
+			<div class="max-h-[380px] divide-y divide-[var(--border)] overflow-y-auto">
 				{#if notificationsQuery.isPending}
-					<div class="flex flex-col items-center justify-center p-8 text-muted-silver gap-2">
-						<Loader2 class="h-6 w-6 animate-spin text-aura-lavender" />
-						<span class="text-xs">Loading notifications...</span>
+					<div class="flex items-center justify-center gap-2 p-6 text-xs text-[var(--text-2)]">
+						<Loader2 class="h-4 w-4 animate-spin" />
+						<span>Loading notifications</span>
 					</div>
 				{:else if filteredNotifications.length === 0}
-					<div class="flex flex-col items-center justify-center py-12 px-4 text-center">
-						<div class="rounded-2xl bg-slate-elevated p-3.5 mb-3 text-muted-silver">
-							<Sparkles class="h-6 w-6 text-aura-lavender/70" />
-						</div>
-						<p class="text-sm font-bold text-soft-ivory">
-							{activeFilter === 'unread' ? 'No unread notifications' : 'All caught up!'}
+					<div class="px-4 py-8 text-center">
+						<p class="text-sm font-medium text-[var(--text)]">
+							{activeFilter === 'unread' ? 'No unread notifications' : 'No notifications'}
 						</p>
-						<p class="text-xs text-muted-silver mt-1 max-w-[200px]">
-							{activeFilter === 'unread'
-								? 'You have read all your recent notifications.'
-								: 'Activities on your videos and comments will appear here in real time.'}
+						<p class="mt-1 text-xs text-[var(--text-2)]">
+							Activity on your videos and comments appears here.
 						</p>
 					</div>
 				{:else}
@@ -459,91 +432,59 @@
 								}
 							}}
 							onclick={() => handleNotificationClick(n)}
-							class="group flex items-start gap-3 p-3.5 transition-colors cursor-pointer {n.isRead
-								? 'hover:bg-slate-elevated/60'
-								: 'bg-aura-lavender/5 hover:bg-aura-lavender/10'}"
+							class="group flex cursor-pointer items-start gap-2.5 p-3 transition-colors duration-150 hover:bg-[var(--surface)] {n.isRead ? '' : 'bg-[var(--surface)]/50'}"
 						>
-							<!-- Avatar & Action Icon -->
-							<div class="relative shrink-0 mt-0.5">
-								<img
-									src={n.sender?.avatar ||
-										`https://api.dicebear.com/7.x/identicon/svg?seed=${n.sender?.username || 'user'}`}
-									alt={n.sender?.username || 'User'}
-									class="h-9 w-9 rounded-full object-cover border border-slate-border/80"
-								/>
-								<div
-									class="absolute -bottom-1 -right-1 rounded-full p-0.5 text-white shadow-sm ring-1 ring-deep-slate {n.type ===
-									'like'
-										? 'bg-rose-500'
-										: n.type === 'comment'
-											? 'bg-sky-500'
-											: n.type === 'reply'
-												? 'bg-aura-lavender text-midnight-ink'
-												: 'bg-emerald-500'}"
-								>
-									{#if n.type === 'like'}
-										<Heart class="h-2.5 w-2.5 fill-current" />
-									{:else if n.type === 'comment'}
-										<MessageSquare class="h-2.5 w-2.5 fill-current" />
-									{:else if n.type === 'reply'}
-										<Reply class="h-2.5 w-2.5" />
-									{:else}
-										<Video class="h-2.5 w-2.5" />
-									{/if}
-								</div>
-							</div>
+							<img
+								src={n.sender?.avatar ||
+									`https://api.dicebear.com/7.x/identicon/svg?seed=${n.sender?.username || 'user'}`}
+								alt={n.sender?.username || 'User'}
+								class="mt-0.5 h-8 w-8 shrink-0 rounded-full border border-[var(--border)] object-cover"
+							/>
 
-							<!-- Content -->
-							<div class="flex-1 min-w-0">
-								<p class="text-xs leading-snug text-soft-ivory">
-									<span class="font-semibold text-soft-ivory hover:underline">
-										@{n.sender?.username || 'Someone'}
-									</span>
+							<div class="min-w-0 flex-1">
+								<p class="text-xs leading-snug text-[var(--text)]">
+									<span class="font-semibold">{n.sender?.username || 'Someone'}</span>
 									{#if n.type === 'like'}
-										<span class="text-muted-silver"> liked your video</span>
+										<span class="text-[var(--text-2)]"> liked your video</span>
 									{:else if n.type === 'comment'}
-										<span class="text-muted-silver"> commented on your video</span>
+										<span class="text-[var(--text-2)]"> commented on your video</span>
 									{:else if n.type === 'reply'}
-										<span class="text-muted-silver"> replied to your comment</span>
+										<span class="text-[var(--text-2)]"> replied to your comment</span>
 									{:else if n.type === 'new_video'}
-										<span class="text-muted-silver"> uploaded a new video</span>
+										<span class="text-[var(--text-2)]"> uploaded a new video</span>
 									{:else}
-										<span class="text-muted-silver"> interacted with you</span>
+										<span class="text-[var(--text-2)]"> interacted with you</span>
 									{/if}
 								</p>
 
 								{#if n.comment?.text}
-									<p class="mt-1 text-xs text-muted-silver/80 line-clamp-2 italic bg-midnight-ink/40 p-1.5 rounded-lg border border-slate-border/50">
-										"{n.comment.text}"
-									</p>
+									<p class="mt-1 line-clamp-2 text-xs text-[var(--text-2)]">"{n.comment.text}"</p>
 								{:else if n.video?.title}
-									<p class="mt-0.5 text-xs text-muted-silver line-clamp-1">
-										{n.video.title}
-									</p>
+									<p class="mt-0.5 line-clamp-1 text-xs text-[var(--text-2)]">{n.video.title}</p>
 								{/if}
 
-								<div class="mt-1 flex items-center gap-2 text-[11px] text-muted-silver/70">
+								<div class="mt-1 flex items-center gap-1.5 text-xs tabular-nums text-[var(--text-2)]">
 									<span>{formatTimeAgo(n.createdAt)}</span>
 									{#if !n.isRead}
-										<span class="h-1.5 w-1.5 rounded-full bg-aura-lavender"></span>
+										<span class="h-1.5 w-1.5 rounded-full bg-[var(--accent)]"></span>
 									{/if}
 								</div>
 							</div>
 
-							<!-- Thumbnail & Dismiss -->
-							<div class="flex items-center gap-1 shrink-0">
+							<div class="flex shrink-0 items-center gap-1">
 								{#if n.video?.thumbnailUrl}
 									<img
 										src={n.video.thumbnailUrl}
 										alt={n.video.title || 'Video'}
-										class="h-10 w-14 rounded-lg object-cover border border-slate-border/60"
+										class="h-9 w-16 rounded-[6px] object-cover"
 									/>
 								{/if}
 								<button
 									type="button"
 									onclick={(e) => handleDeleteNotification(e, n.id)}
-									class="opacity-0 group-hover:opacity-100 text-muted-silver hover:text-destructive hover:bg-destructive/10 rounded-full p-1 transition-all"
-									title="Dismiss notification"
+									class="cursor-pointer rounded-[6px] p-1 text-[var(--text-2)] opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-visible:opacity-100 hover:bg-[var(--hover)] hover:text-[var(--danger)]"
+									title="Dismiss"
+									aria-label="Dismiss notification"
 								>
 									<X class="h-3.5 w-3.5" />
 								</button>
@@ -554,13 +495,13 @@
 			</div>
 
 			<!-- Footer -->
-			<div class="border-t border-slate-border/60 px-4 py-2.5 text-center bg-midnight-ink/40">
+			<div class="border-t border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-center">
 				<a
 					href="/notifications"
 					onclick={closeDropdown}
-					class="text-xs font-semibold text-aura-lavender hover:underline inline-flex items-center gap-1"
+					class="text-xs font-medium text-[var(--accent)] hover:underline"
 				>
-					View all notifications &rarr;
+					View all notifications
 				</a>
 			</div>
 		</div>

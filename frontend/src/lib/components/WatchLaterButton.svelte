@@ -30,14 +30,16 @@
 
 {#if userState.user}
 	<button
+		type="button"
 		onclick={toggleWatchLater}
-		title={isSaved ? 'Remove from Watch Later' : 'Watch Later'}
-		class="absolute top-2 right-2 z-20 flex h-8 w-8 items-center justify-center rounded-full bg-midnight-ink/85 border border-slate-border/60 text-soft-ivory opacity-0 shadow-lg backdrop-blur-md transition-all duration-300 group-hover:opacity-100 hover:scale-110 hover:border-aura-lavender/50"
+		title={isSaved ? 'Remove from watch later' : 'Save to watch later'}
+		aria-label={isSaved ? 'Remove from watch later' : 'Save to watch later'}
+		class="absolute top-1.5 right-1.5 z-20 flex h-7 w-7 cursor-pointer items-center justify-center rounded-[6px] bg-[#121416]/85 text-[#eceef0] opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-visible:opacity-100 hover:bg-[#121416]"
 	>
 		{#if isSaved}
-			<Check class="h-4 w-4 text-aura-lavender" />
+			<Check class="h-3.5 w-3.5 text-[#7c9dff]" />
 		{:else}
-			<Clock class="h-4 w-4 text-muted-silver group-hover:text-soft-ivory" />
+			<Clock class="h-3.5 w-3.5" />
 		{/if}
 	</button>
 {/if}

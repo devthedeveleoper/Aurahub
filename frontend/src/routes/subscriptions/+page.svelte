@@ -3,7 +3,6 @@
 	import { fetchApi } from '#lib/api';
 	import VideoThumbnail from '#lib/components/VideoThumbnail.svelte';
 	import WatchLaterButton from '#lib/components/WatchLaterButton.svelte';
-	import { PlaySquare } from 'lucide-svelte';
 	import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 	import { Skeleton } from '#lib/components/ui/skeleton';
 	import { Button } from '#lib/components/ui/button';
@@ -11,49 +10,45 @@
 	const queryClient = useQueryClient();
 
 	let currentPage = $derived(Number(page.url.searchParams.get('page')) || 1);
-	const limit = 12;
+	const limit = 16;
 
 	const subscriptionsQuery = createQuery(
 		() => ({
 			queryKey: ['subscriptions', currentPage],
-			queryFn: async () => {
-				const res = await fetchApi(`/videos/feed/subscriptions?page=${currentPage}&limit=${limit}`);
-				return res;
-			}
+			queryFn: async () => await fetchApi(`/videos/feed/subscriptions?page=${currentPage}&limit=${limit}`)
 		}),
 		() => queryClient
 	);
 
 	function getVisiblePages(current: number, total: number) {
 		const pages = [];
-		const maxVisible = 5;
-		let start = Math.max(1, current - Math.floor(maxVisible / 2));
-		let end = Math.min(total, start + maxVisible - 1);
-
-		if (end - start + 1 < maxVisible) {
-			start = Math.max(1, end - maxVisible + 1);
-		}
-
-		for (let i = start; i <= end; i++) {
-			pages.push(i);
-		}
+		let start = Math.max(1, current - 2);
+		let end = Math.min(total, start + 4);
+		if (end - start + 1 < 5) start = Math.max(1, end - 4);
+		for (let i = start; i <= end; i++) pages.push(i);
 		return pages;
 	}
 
 	function formatTimeAgo(dateString: string) {
-		const date = new Date(dateString);
-		const seconds = Math.floor((new Date().getTime() - date.getTime()) / 1000);
-		let interval = seconds / 31536000;
-		if (interval > 1) return Math.floor(interval) + ' years ago';
-		interval = seconds / 2592000;
-		if (interval > 1) return Math.floor(interval) + ' months ago';
-		interval = seconds / 86400;
-		if (interval > 1) return Math.floor(interval) + ' days ago';
-		interval = seconds / 3600;
-		if (interval > 1) return Math.floor(interval) + ' hours ago';
-		interval = seconds / 60;
-		if (interval > 1) return Math.floor(interval) + ' minutes ago';
-		return Math.floor(seconds) + ' seconds ago';
+		if (!dateString) return '';
+		const seconds = Math.floor((Date.now() - new Date(dateString).getTime()) / 1000);
+		if (seconds < 60) return 'just now';
+		const mins = Math.floor(seconds / 60);
+		if (mins < 60) return `${mins}m ago`;
+		const hrs = Math.floor(mins / 60);
+		if (hrs < 24) return `${hrs}h ago`;
+		const days = Math.floor(hrs / 24);
+		if (days < 30) return `${days}d ago`;
+		const months = Math.floor(days / 30);
+		if (months < 12) return `${months}mo ago`;
+		return `${Math.floor(months / 12)}y ago`;
+	}
+
+	function formatViews(count: number) {
+		const n = count || 0;
+		if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+		if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
+		return `${n}`;
 	}
 </script>
 
@@ -61,147 +56,77 @@
 	<title>Subscriptions - Aurahub</title>
 </svelte:head>
 
-<div class="space-y-6 px-4 md:px-0">
-	<div class="flex items-center gap-3 border-b border-slate-border/60 pt-2 pb-4 md:pt-0">
-		<div class="flex h-10 w-10 items-center justify-center rounded-xl bg-aura-lavender/10 text-aura-lavender">
-			<PlaySquare class="h-5 w-5" />
-		</div>
-		<div>
-			<h1 class="text-xl font-bold tracking-tight text-soft-ivory md:text-2xl font-serif">Subscriptions</h1>
-			<p class="text-xs text-muted-silver md:text-sm">Latest uploads from channels you follow</p>
-		</div>
+<div class="space-y-4 pb-8">
+	<div class="border-b border-[var(--border)] pb-3">
+		<h1 class="text-xl font-semibold text-[var(--text)]">Subscriptions</h1>
+		<p class="mt-0.5 text-xs text-[var(--text-2)]">Latest uploads from channels you follow</p>
 	</div>
 
 	{#if subscriptionsQuery.isPending}
-		<div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+		<div class="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" aria-busy="true">
 			{#each Array(8) as _}
-				<div class="flex animate-pulse flex-col space-y-3">
-					<Skeleton class="aspect-video w-full rounded-2xl bg-deep-slate/60" />
-					<div class="flex gap-3 px-1">
-						<Skeleton class="h-10 w-10 shrink-0 rounded-full bg-deep-slate/60" />
-						<div class="flex-1 space-y-2">
-							<Skeleton class="h-4 w-[90%] rounded bg-deep-slate/60" />
-							<Skeleton class="h-3 w-[60%] rounded bg-deep-slate/60" />
-						</div>
-					</div>
+				<div class="flex flex-col gap-2">
+					<Skeleton class="aspect-video w-full" />
+					<Skeleton class="h-3.5 w-11/12" />
+					<Skeleton class="h-3 w-1/2" />
 				</div>
 			{/each}
 		</div>
 	{:else if subscriptionsQuery.isError}
-		<div class="flex flex-col items-center justify-center py-12 text-center">
-			<div class="rounded-2xl border border-destructive/30 bg-destructive/10 p-6 text-destructive">
-				<p>{subscriptionsQuery.error.message || 'Failed to load subscriptions.'}</p>
-				<Button variant="outline" class="mt-4 rounded-full border-destructive/40" onclick={() => subscriptionsQuery.refetch()}
-					>Try again</Button
-				>
-			</div>
+		<div class="max-w-lg border-y border-[var(--border)] py-8" role="alert">
+			<h2 class="text-base font-semibold text-[var(--danger)]">Could not load subscriptions</h2>
+			<p class="mt-1 text-sm text-[var(--text-2)]">{subscriptionsQuery.error.message}</p>
+			<Button variant="outline" size="sm" class="mt-3" onclick={() => subscriptionsQuery.refetch()}>
+				Retry
+			</Button>
 		</div>
 	{:else if !subscriptionsQuery.data?.videos || subscriptionsQuery.data.videos.length === 0}
-		<div
-			class="mx-4 flex flex-col items-center justify-center rounded-3xl border border-dashed border-slate-border/80 bg-deep-slate/20 py-16 text-center md:mx-0 md:py-24"
-		>
-			<div class="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-deep-slate text-muted-silver">
-				<PlaySquare class="h-7 w-7 opacity-60" />
-			</div>
-			<h2 class="mb-2 text-lg font-bold text-soft-ivory md:text-xl">No new videos</h2>
-			<p class="max-w-sm px-4 text-sm text-muted-silver md:text-base">
-				The channels you subscribe to haven't uploaded any videos recently.
+		<div class="max-w-lg border-y border-[var(--border)] py-8">
+			<h2 class="text-base font-semibold text-[var(--text)]">No recent uploads</h2>
+			<p class="mt-1 text-sm text-[var(--text-2)]">
+				Channels you subscribe to have not uploaded recently.
 			</p>
-			<Button variant="default" class="mt-6 rounded-full bg-aura-lavender text-midnight-ink font-semibold hover:bg-aura-lavender/90 shadow-md shadow-aura-lavender/20" href="/">Discover Channels</Button>
+			<Button size="sm" class="mt-3" href="/">Browse home</Button>
 		</div>
 	{:else}
-		<div class="grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3 xl:grid-cols-4">
-			{#each (subscriptionsQuery.data.videos || []).filter((v: any) => !v.isShort) as video}
-				<a
-					href={`/watch/${video.fileId || video.id}`}
-					class="group flex flex-col space-y-2.5 sm:space-y-3 min-w-0"
-				>
-					<!-- Thumbnail -->
-					<div class="relative overflow-hidden rounded-2xl border border-slate-border/40 bg-deep-slate/40 shadow-sm transition-all duration-300 group-hover:border-aura-lavender/40 group-hover:shadow-lg">
-						<VideoThumbnail
-							{video}
-							class="aspect-video w-full rounded-2xl"
-							imgClass="transition-transform duration-300 group-hover:scale-105"
+		<div class="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+			{#each (subscriptionsQuery.data.videos || []).filter((v: any) => !v.isShort) as video (video.id || video.fileId)}
+				<a href={`/watch/${video.fileId || video.id}`} class="group flex min-w-0 flex-col gap-2 rounded-[6px]">
+					<VideoThumbnail {video} class="aspect-video w-full">
+						<WatchLaterButton videoId={video.id} />
+					</VideoThumbnail>
+					<div class="flex min-w-0 flex-col gap-0.5">
+						<h3
+							class="line-clamp-2 text-sm font-semibold leading-snug text-[var(--text)] transition-colors duration-150 group-hover:text-[var(--accent)]"
+							title={video.title}
 						>
-							<WatchLaterButton videoId={video.id} />
-						</VideoThumbnail>
-					</div>
-					<!-- Metadata -->
-					<div class="flex gap-3 px-1 min-w-0">
-						<div class="h-9 w-9 shrink-0 overflow-hidden rounded-full ring-2 ring-slate-border/60 transition-all group-hover:ring-aura-lavender/50 sm:h-10 sm:w-10">
-							<img
-								src={video.uploader?.avatar ||
-									`https://api.dicebear.com/7.x/identicon/svg?seed=${video.uploader?.username}`}
-								alt={video.uploader?.username}
-								class="h-full w-full object-cover transition-transform group-hover:scale-110"
-							/>
-						</div>
-						<div class="flex flex-col min-w-0 flex-1 overflow-hidden">
-							<h3
-								class="line-clamp-2 text-sm leading-tight font-semibold text-soft-ivory transition-colors group-hover:text-aura-lavender sm:text-base break-words [overflow-wrap:anywhere]"
-								title={video.title}
-							>
-								{video.title}
-							</h3>
-							<p
-								class="mt-1 text-xs text-muted-silver transition-colors hover:text-soft-ivory sm:text-sm"
-							>
-								{video.uploader?.username}
-							</p>
-							<div class="mt-0.5 text-[11px] text-muted-silver/80 sm:text-xs">
-								<span>{video.views || 0} views</span>
-								<span class="mx-1">•</span>
-								<span
-									>{formatTimeAgo(
-										video.createdAt || video.created_at || new Date().toISOString()
-									)}</span
-								>
-							</div>
-						</div>
+							{video.title}
+						</h3>
+						<p class="truncate text-xs text-[var(--text-2)]">{video.uploader?.username || video.uploader_username || 'Unknown'}</p>
+						<p class="text-xs tabular-nums text-[var(--text-2)]">
+							{formatViews(video.views)} views · {formatTimeAgo(video.createdAt || video.created_at)}
+						</p>
 					</div>
 				</a>
 			{/each}
 		</div>
 
-		{#if subscriptionsQuery.data?.totalPages > 1}
-			<div class="mt-10 flex justify-center pb-8 md:mt-14">
-				<nav class="flex items-center gap-1.5 md:gap-2">
-					<Button
-						variant="outline"
-						size="sm"
-						disabled={currentPage === 1}
-						href={`/subscriptions?page=${currentPage - 1}`}
-						class="rounded-full border-slate-border text-xs font-semibold text-soft-ivory hover:bg-slate-elevated disabled:opacity-40"
-					>
-						Previous
-					</Button>
-
-					<div class="mx-2 hidden items-center gap-1.5 sm:flex">
-						{#each getVisiblePages(currentPage, subscriptionsQuery.data.totalPages) as p}
-							<Button
-								variant={currentPage === p ? 'default' : 'ghost'}
-								size="sm"
-								href={`/subscriptions?page=${p}`}
-								class={`h-8 w-8 rounded-full p-0 text-xs font-semibold transition-all ${
-									currentPage === p
-										? 'bg-aura-lavender text-midnight-ink hover:bg-aura-lavender/90 shadow-sm'
-										: 'text-muted-silver hover:bg-slate-elevated hover:text-soft-ivory'
-								}`}
-							>
-								{p}
-							</Button>
-						{/each}
-					</div>
-
-					<Button
-						variant="outline"
-						size="sm"
-						disabled={currentPage === subscriptionsQuery.data.totalPages}
-						href={`/subscriptions?page=${currentPage + 1}`}
-						class="rounded-full border-slate-border text-xs font-semibold text-soft-ivory hover:bg-slate-elevated disabled:opacity-40"
-					>
-						Next
-					</Button>
+		{#if (subscriptionsQuery.data?.totalPages || 1) > 1}
+			<div class="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] pt-4 text-xs text-[var(--text-2)]">
+				<span class="tabular-nums">Page {currentPage} of {subscriptionsQuery.data.totalPages}</span>
+				<nav class="flex items-center gap-1" aria-label="Pagination">
+					<Button variant="outline" size="sm" disabled={currentPage === 1} href={`/subscriptions?page=${currentPage - 1}`}>Previous</Button>
+					{#each getVisiblePages(currentPage, subscriptionsQuery.data.totalPages) as p}
+						<Button
+							variant={currentPage === p ? 'default' : 'outline'}
+							size="sm"
+							href={`/subscriptions?page=${p}`}
+							class="min-w-8 px-2 tabular-nums"
+						>
+							{p}
+						</Button>
+					{/each}
+					<Button variant="outline" size="sm" disabled={currentPage === subscriptionsQuery.data.totalPages} href={`/subscriptions?page=${currentPage + 1}`}>Next</Button>
 				</nav>
 			</div>
 		{/if}

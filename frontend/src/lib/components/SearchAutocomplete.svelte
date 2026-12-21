@@ -1,13 +1,16 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { fetchApi } from '#lib/api';
+	import VideoThumbnail from '#lib/components/VideoThumbnail.svelte';
 	import { Search, Film, User as UserIcon, ArrowRight } from 'lucide-svelte';
 
 	interface AutocompleteVideo {
 		id: string;
+		fileId?: string;
 		title: string;
 		thumbnailUrl?: string;
 		category?: string;
+		uploader_username?: string;
 	}
 
 	interface AutocompleteUser {
@@ -98,7 +101,7 @@
 	function executeSelection(index: number) {
 		if (index < videos.length) {
 			const video = videos[index];
-			goto(`/watch/${video.id}`);
+			goto(`/watch/${video.fileId || video.id}`);
 			closeDropdown();
 		} else if (index < videos.length + users.length) {
 			const user = users[index - videos.length];
@@ -139,7 +142,7 @@
 		}}
 		class="relative w-full"
 	>
-		<Search class="text-muted-foreground pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2" />
+		<Search class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--text-2)]" />
 		<input
 			type="search"
 			value={query}
@@ -149,12 +152,13 @@
 				if (videos.length > 0 || users.length > 0) isOpen = true;
 			}}
 			{placeholder}
-			class="bg-card border-border/70 focus:border-primary/60 focus:ring-2 focus:ring-primary/20 w-full rounded-full border py-2 pr-10 pl-10 text-xs sm:text-sm text-foreground transition-all shadow-xs placeholder:text-muted-foreground/70 focus:outline-none"
+			aria-label={placeholder}
+			class="h-9 w-full rounded-[6px] border border-[var(--border)] bg-[var(--surface)] py-1.5 pr-9 pl-9 text-sm text-[var(--text)] placeholder:text-[var(--text-2)] transition-colors duration-150 focus:border-[var(--accent)] focus:bg-[var(--bg)] focus:outline-none"
 			autocomplete="off"
 			spellcheck="false"
 		/>
 		{#if !query}
-			<span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono text-muted-silver bg-secondary/80 rounded border border-border/60">
+			<span class="pointer-events-none absolute top-1/2 right-2.5 hidden -translate-y-1/2 items-center rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-1.5 text-xs leading-5 text-[var(--text-2)] sm:inline-flex">
 				/
 			</span>
 		{/if}
@@ -163,39 +167,31 @@
 	<!-- Autocomplete Dropdown -->
 	{#if isOpen}
 		<div
-			class="bg-deep-slate/95 border-border/80 absolute top-full z-50 mt-2 max-h-[480px] w-full overflow-hidden overflow-y-auto rounded-2xl border shadow-2xl backdrop-blur-xl"
+			class="absolute top-full z-50 mt-1.5 max-h-[440px] w-full overflow-y-auto rounded-[6px] border border-[var(--border)] bg-[var(--bg)]"
 		>
 			<!-- Video suggestions -->
 			{#if videos.length > 0}
-				<div class="px-2 pt-2.5 pb-1">
-					<div class="text-muted-silver flex items-center gap-1.5 px-3 py-1 text-[10px] font-bold tracking-wider uppercase">
-						<Film class="h-3 w-3 text-primary" />
+				<div class="p-1.5">
+					<div class="flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-[var(--text-2)]">
+						<Film class="h-3.5 w-3.5" />
 						<span>Videos</span>
 					</div>
 					{#each videos as video, idx}
 						<button
 							type="button"
-							class="hover:bg-slate-elevated/80 flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left transition-colors {selectedIndex === idx ? 'bg-slate-elevated text-primary' : 'text-foreground'}"
+							class="flex w-full cursor-pointer items-center gap-2.5 rounded-[6px] px-2.5 py-1.5 text-left transition-colors duration-150 hover:bg-[var(--surface)] {selectedIndex === idx ? 'bg-[var(--surface)] text-[var(--accent)]' : 'text-[var(--text)]'}"
 							onclick={() => {
-								goto(`/watch/${video.id}`);
+								goto(`/watch/${video.fileId || video.id}`);
 								closeDropdown();
 							}}
 						>
-							{#if video.thumbnailUrl}
-								<img
-									src={video.thumbnailUrl}
-									alt=""
-									class="bg-secondary h-9 w-16 shrink-0 rounded-lg object-cover border border-border/50"
-								/>
-							{:else}
-								<div class="bg-secondary text-muted-foreground flex h-9 w-16 shrink-0 items-center justify-center rounded-lg border border-border/50 text-xs">
-									<Film class="h-4 w-4 opacity-40" />
-								</div>
-							{/if}
+							<VideoThumbnail {video} class="h-8 w-14 shrink-0" />
 							<div class="min-w-0 flex-1">
-								<p class="truncate text-xs font-semibold md:text-sm">{video.title}</p>
-								{#if video.category}
-									<span class="text-muted-silver text-[10px]">{video.category}</span>
+								<p class="truncate text-sm font-medium">{video.title}</p>
+								{#if video.uploader_username || video.category}
+									<span class="truncate block text-xs text-[var(--text-2)]">
+										{[video.uploader_username, video.category].filter(Boolean).join(' · ')}
+									</span>
 								{/if}
 							</div>
 						</button>
@@ -205,16 +201,16 @@
 
 			<!-- User suggestions -->
 			{#if users.length > 0}
-				<div class="border-border/50 border-t px-2 pt-2 pb-1">
-					<div class="text-muted-silver flex items-center gap-1.5 px-3 py-1 text-[10px] font-bold tracking-wider uppercase">
-						<UserIcon class="h-3 w-3 text-primary" />
-						<span>Creators</span>
+				<div class="border-t border-[var(--border)] p-1.5">
+					<div class="flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-[var(--text-2)]">
+						<UserIcon class="h-3.5 w-3.5" />
+						<span>Channels</span>
 					</div>
 					{#each users as user, idx}
 						{@const userIdx = videos.length + idx}
 						<button
 							type="button"
-							class="hover:bg-slate-elevated/80 flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left transition-colors {selectedIndex === userIdx ? 'bg-slate-elevated text-primary' : 'text-foreground'}"
+							class="flex w-full cursor-pointer items-center gap-2.5 rounded-[6px] px-2.5 py-1.5 text-left transition-colors duration-150 hover:bg-[var(--surface)] {selectedIndex === userIdx ? 'bg-[var(--surface)] text-[var(--accent)]' : 'text-[var(--text)]'}"
 							onclick={() => {
 								goto(`/profile/${user.username}`);
 								closeDropdown();
@@ -223,10 +219,10 @@
 							<img
 								src={user.avatar || `https://api.dicebear.com/7.x/identicon/svg?seed=${user.username}`}
 								alt={user.username}
-								class="h-7 w-7 shrink-0 rounded-full object-cover border border-border/70"
+								class="h-7 w-7 shrink-0 rounded-full bg-[var(--surface)] object-cover"
 							/>
 							<div class="min-w-0 flex-1">
-								<p class="truncate text-xs font-semibold md:text-sm">@{user.username}</p>
+								<p class="truncate text-sm font-medium">@{user.username}</p>
 							</div>
 						</button>
 					{/each}
@@ -236,17 +232,17 @@
 			<!-- Full search button row -->
 			{#if query.trim()}
 				{@const searchRowIdx = videos.length + users.length}
-				<div class="border-border/50 border-t p-1.5">
+				<div class="border-t border-[var(--border)] p-1.5">
 					<button
 						type="button"
-						class="hover:bg-slate-elevated/80 text-muted-foreground hover:text-foreground flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-medium transition-colors {selectedIndex === searchRowIdx ? 'bg-slate-elevated text-primary' : ''}"
+						class="flex w-full cursor-pointer items-center justify-between rounded-[6px] px-2.5 py-2 text-left text-xs font-medium transition-colors duration-150 hover:bg-[var(--surface)] {selectedIndex === searchRowIdx ? 'bg-[var(--surface)] text-[var(--accent)]' : 'text-[var(--text)]'}"
 						onclick={submitSearch}
 					>
-						<span class="flex items-center gap-2 truncate font-semibold">
-							<Search class="h-3.5 w-3.5 shrink-0 text-primary" />
+						<span class="flex items-center gap-2 truncate">
+							<Search class="h-3.5 w-3.5 shrink-0 text-[var(--text-2)]" />
 							<span>Search for "{query.trim()}"</span>
 						</span>
-						<ArrowRight class="h-3.5 w-3.5 shrink-0 opacity-60" />
+						<ArrowRight class="h-3.5 w-3.5 shrink-0 text-[var(--text-2)]" />
 					</button>
 				</div>
 			{/if}

@@ -2,7 +2,7 @@
 	import { fetchApi } from '#lib/api';
 	import VideoThumbnail from '#lib/components/VideoThumbnail.svelte';
 	import WatchLaterButton from '#lib/components/WatchLaterButton.svelte';
-	import { Clock, Trash2 } from 'lucide-svelte';
+	import { Trash2 } from 'lucide-svelte';
 	import { createQuery, createMutation, useQueryClient } from '@tanstack/svelte-query';
 	import { Skeleton } from '#lib/components/ui/skeleton';
 	import { Button } from '#lib/components/ui/button';
@@ -25,9 +25,7 @@
 			mutationFn: async (videoId: string) => {
 				await fetchApi(`/user/history/${videoId}`, { method: 'DELETE' });
 			},
-			onSuccess: () => {
-				queryClient.invalidateQueries({ queryKey: ['history'] });
-			}
+			onSuccess: () => queryClient.invalidateQueries({ queryKey: ['history'] })
 		}),
 		() => queryClient
 	);
@@ -37,9 +35,7 @@
 			mutationFn: async () => {
 				await fetchApi('/user/history', { method: 'DELETE' });
 			},
-			onSuccess: () => {
-				queryClient.invalidateQueries({ queryKey: ['history'] });
-			}
+			onSuccess: () => queryClient.invalidateQueries({ queryKey: ['history'] })
 		}),
 		() => queryClient
 	);
@@ -51,152 +47,109 @@
 	}
 
 	function handleClearAll() {
-		if (confirm('Are you sure you want to clear your entire watch history?')) {
-			clearHistoryMutation.mutate();
-		}
+		if (confirm('Clear your watch history?')) clearHistoryMutation.mutate();
 	}
 
 	function formatTimeAgo(dateString: string) {
-		const date = new Date(dateString);
-		const seconds = Math.floor((new Date().getTime() - date.getTime()) / 1000);
-		let interval = seconds / 31536000;
-		if (interval > 1) return Math.floor(interval) + ' years ago';
-		interval = seconds / 2592000;
-		if (interval > 1) return Math.floor(interval) + ' months ago';
-		interval = seconds / 86400;
-		if (interval > 1) return Math.floor(interval) + ' days ago';
-		interval = seconds / 3600;
-		if (interval > 1) return Math.floor(interval) + ' hours ago';
-		interval = seconds / 60;
-		if (interval > 1) return Math.floor(interval) + ' minutes ago';
-		return Math.floor(seconds) + ' seconds ago';
+		if (!dateString) return '';
+		const seconds = Math.floor((Date.now() - new Date(dateString).getTime()) / 1000);
+		if (seconds < 60) return 'just now';
+		const mins = Math.floor(seconds / 60);
+		if (mins < 60) return `${mins}m ago`;
+		const hrs = Math.floor(mins / 60);
+		if (hrs < 24) return `${hrs}h ago`;
+		const days = Math.floor(hrs / 24);
+		if (days < 30) return `${days}d ago`;
+		const months = Math.floor(days / 30);
+		if (months < 12) return `${months}mo ago`;
+		return `${Math.floor(months / 12)}y ago`;
+	}
+
+	function formatViews(count: number) {
+		const n = count || 0;
+		if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+		if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
+		return `${n}`;
 	}
 </script>
 
 <svelte:head>
-	<title>Watch History - Aurahub</title>
+	<title>History - Aurahub</title>
 </svelte:head>
 
-<div class="space-y-4 px-4 md:space-y-6 md:px-0">
-	<div class="flex items-center justify-between border-b border-slate-border/60 pt-2 pb-4 md:pt-0">
-		<div class="flex items-center gap-3">
-			<div class="flex h-10 w-10 items-center justify-center rounded-xl bg-aura-lavender/10 text-aura-lavender">
-				<Clock class="h-5 w-5" />
-			</div>
-			<div>
-				<h1 class="text-xl font-bold tracking-tight text-soft-ivory md:text-2xl font-serif">Watch History</h1>
-				<p class="text-xs text-muted-silver md:text-sm">Manage videos you have previously watched</p>
-			</div>
+<div class="max-w-4xl space-y-5 pb-8">
+	<div class="flex items-center justify-between gap-3 border-b border-[var(--border)] pb-3">
+		<div>
+			<h1 class="text-xl font-semibold text-[var(--text)]">History</h1>
+			<p class="mt-0.5 text-xs text-[var(--text-2)]">Videos you have watched</p>
 		</div>
-
 		{#if historyQuery.data && historyQuery.data.length > 0}
-			<Button
-				variant="outline"
-				size="sm"
-				class="rounded-full border-slate-border/80 text-muted-silver hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive transition-all"
-				onclick={handleClearAll}
-				disabled={clearHistoryMutation.isPending}
-			>
-				Clear All
+			<Button variant="outline" size="sm" onclick={handleClearAll} disabled={clearHistoryMutation.isPending}>
+				Clear all
 			</Button>
 		{/if}
 	</div>
 
 	{#if historyQuery.isPending}
-		<div class="flex max-w-4xl flex-col gap-4">
+		<div class="flex flex-col gap-4" aria-busy="true">
 			{#each Array(5) as _}
-				<div class="flex animate-pulse flex-col gap-4 rounded-2xl border border-slate-border/30 bg-deep-slate/30 p-3 sm:flex-row">
-					<Skeleton class="aspect-video w-full shrink-0 rounded-xl bg-slate-elevated sm:w-64" />
-					<div class="flex-1 space-y-3 py-2">
-						<Skeleton class="h-5 w-3/4 rounded-lg bg-slate-elevated" />
-						<Skeleton class="h-4 w-1/4 rounded-lg bg-slate-elevated" />
+				<div class="flex flex-col gap-3 sm:flex-row">
+					<Skeleton class="aspect-video w-full shrink-0 sm:w-60" />
+					<div class="flex-1 space-y-2 py-0.5">
+						<Skeleton class="h-4 w-3/4" />
+						<Skeleton class="h-3 w-1/3" />
 					</div>
 				</div>
 			{/each}
 		</div>
 	{:else if historyQuery.isError}
-		<div class="flex flex-col items-center justify-center py-12 text-center">
-			<div class="rounded-2xl border border-destructive/30 bg-destructive/10 p-6 text-destructive">
-				<p>{historyQuery.error.message || 'Failed to load history.'}</p>
-				<Button variant="outline" class="mt-4 rounded-full border-destructive/40" onclick={() => historyQuery.refetch()}
-					>Try again</Button
-				>
-			</div>
+		<div class="max-w-lg border-y border-[var(--border)] py-8" role="alert">
+			<h2 class="text-base font-semibold text-[var(--danger)]">Could not load history</h2>
+			<p class="mt-1 text-sm text-[var(--text-2)]">{historyQuery.error.message}</p>
+			<Button variant="outline" size="sm" class="mt-3" onclick={() => historyQuery.refetch()}>Retry</Button>
 		</div>
 	{:else if !historyQuery.data || historyQuery.data.length === 0}
-		<div
-			class="mx-4 flex flex-col items-center justify-center rounded-3xl border border-dashed border-slate-border/80 bg-deep-slate/20 py-16 text-center md:mx-0 md:py-24"
-		>
-			<div class="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-deep-slate text-muted-silver">
-				<Clock class="h-7 w-7 opacity-60" />
-			</div>
-			<h2 class="mb-2 text-lg font-bold text-soft-ivory md:text-xl">No watch history</h2>
-			<p class="max-w-sm px-4 text-sm text-muted-silver md:text-base">
-				Videos you watch will show up here.
-			</p>
-			<Button variant="default" class="mt-6 rounded-full bg-aura-lavender text-midnight-ink font-semibold hover:bg-aura-lavender/90 shadow-md shadow-aura-lavender/20" href="/">Watch Videos</Button>
+		<div class="max-w-lg border-y border-[var(--border)] py-8">
+			<h2 class="text-base font-semibold text-[var(--text)]">No watch history</h2>
+			<p class="mt-1 text-sm text-[var(--text-2)]">Videos you watch appear here.</p>
+			<Button size="sm" class="mt-3" href="/">Browse videos</Button>
 		</div>
 	{:else}
-		<div class="flex max-w-4xl flex-col gap-3 md:gap-3">
+		<div class="flex flex-col gap-4">
 			{#each historyQuery.data as item}
 				{@const video = item.video || item}
 				<a
 					href={`/watch/${video.fileId || video.id}`}
-					class="group relative flex flex-col gap-3 rounded-2xl border border-slate-border/30 bg-deep-slate/30 p-2.5 transition-all hover:border-aura-lavender/40 hover:bg-deep-slate/80 sm:flex-row sm:p-3 md:gap-4 min-w-0"
+					class="group relative flex min-w-0 flex-col gap-3 rounded-[6px] sm:flex-row"
 				>
-					<!-- Thumbnail -->
-					<div class="w-full shrink-0 sm:w-64">
-						<VideoThumbnail
-							{video}
-							class="aspect-video rounded-xl overflow-hidden border border-slate-border/40"
-							imgClass="transition-transform duration-300 group-hover:scale-105"
+					<VideoThumbnail {video} class="aspect-video w-full shrink-0 sm:w-60">
+						<WatchLaterButton videoId={video.id} />
+					</VideoThumbnail>
+					<div class="min-w-0 flex-1 pr-9">
+						<h3
+							class="line-clamp-2 text-sm font-semibold leading-snug text-[var(--text)] transition-colors duration-150 group-hover:text-[var(--accent)] sm:text-base"
+							title={video.title}
 						>
-							<WatchLaterButton videoId={video.id} />
-						</VideoThumbnail>
-					</div>
-					<!-- Metadata -->
-					<div class="relative flex flex-1 flex-col px-1 py-1 sm:px-0 min-w-0 overflow-hidden">
-						<div class="pr-8 min-w-0">
-							<h3
-								class="mb-1 line-clamp-2 text-base leading-tight font-semibold text-soft-ivory transition-colors group-hover:text-aura-lavender md:text-lg break-words [overflow-wrap:anywhere]"
-								title={video.title}
-							>
-								{video.title}
-							</h3>
-
-							<div class="mb-1.5 flex items-center gap-2">
-								<p class="text-[13px] font-medium text-muted-silver transition-colors group-hover:text-soft-ivory md:text-sm">
-									{video.uploader_username || video.uploader?.username}
-								</p>
-							</div>
-
-							<div class="mb-3 text-[11px] text-muted-silver/80 md:text-xs">
-								<span>{video.views || 0} views</span>
-								<span class="mx-1.5">•</span>
-								<span
-									>Watched {formatTimeAgo(
-										item.watchedAt || item.watched_at || new Date().toISOString()
-									)}</span
-								>
-							</div>
-
-							{#if video.description}
-								<p
-									class="line-clamp-1 text-[11px] text-muted-silver/70 md:line-clamp-2 md:text-xs"
-								>
-									{video.description}
-								</p>
-							{/if}
-						</div>
-
+							{video.title}
+						</h3>
+						<p class="mt-1 truncate text-xs text-[var(--text-2)]">
+							{video.uploader_username || video.uploader?.username || 'Unknown'}
+						</p>
+						<p class="mt-0.5 text-xs tabular-nums text-[var(--text-2)]">
+							{formatViews(video.views)} views · Watched {formatTimeAgo(item.watchedAt || item.watched_at)}
+						</p>
+						{#if video.description}
+							<p class="mt-1.5 line-clamp-2 text-xs text-[var(--text-2)]">{video.description}</p>
+						{/if}
 						<Button
 							variant="ghost"
-							size="icon"
-							class="text-muted-silver hover:text-destructive hover:bg-destructive/10 absolute top-0 right-0 h-8 w-8 rounded-full opacity-100 transition-all group-hover:opacity-100 md:opacity-0"
+							size="icon-xs"
+							class="absolute top-0 right-0 text-[var(--text-2)] hover:text-[var(--danger)]"
 							onclick={(e: MouseEvent) => handleDelete(e, video.id || video.fileId)}
-							title="Remove from Watch History"
+							title="Remove from history"
+							aria-label="Remove from history"
 						>
-							<Trash2 class="h-4 w-4" />
+							<Trash2 class="h-3.5 w-3.5" />
 						</Button>
 					</div>
 				</a>

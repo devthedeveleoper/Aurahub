@@ -10,11 +10,10 @@
 		Share2,
 		ListPlus,
 		ShieldAlert,
-		Hash,
 		Tv,
 		Minimize2,
 		AlertOctagon,
-		Zap
+		Check
 	} from 'lucide-svelte';
 	import SaveToPlaylistModal from '#lib/components/SaveToPlaylistModal.svelte';
 	import WatchComments from '#lib/components/WatchComments.svelte';
@@ -22,11 +21,7 @@
 	import { Skeleton } from '#lib/components/ui/skeleton';
 	import { Button } from '#lib/components/ui/button';
 
-	import {
-		createQuery,
-		createMutation,
-		useQueryClient
-	} from '@tanstack/svelte-query';
+	import { createQuery, createMutation, useQueryClient } from '@tanstack/svelte-query';
 
 	const queryClient = useQueryClient();
 
@@ -34,6 +29,7 @@
 	let playlistId = $derived(page.url.searchParams.get('list'));
 	let isSaveModalOpen = $state(false);
 	let isTheaterMode = $state(false);
+	let copied = $state(false);
 
 	function toggleTheaterMode() {
 		isTheaterMode = !isTheaterMode;
@@ -46,9 +42,7 @@
 		const target = e.target as HTMLElement | null;
 		if (
 			target &&
-			(target.tagName === 'INPUT' ||
-				target.tagName === 'TEXTAREA' ||
-				target.isContentEditable)
+			(target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
 		) {
 			return;
 		}
@@ -61,22 +55,16 @@
 	onMount(() => {
 		initContentMode();
 		try {
-			const saved = localStorage.getItem('aurahub_theater_mode');
-			if (saved === 'true') isTheaterMode = true;
+			if (localStorage.getItem('aurahub_theater_mode') === 'true') isTheaterMode = true;
 		} catch {}
 		window.addEventListener('keydown', handleKeyDown);
-		return () => {
-			window.removeEventListener('keydown', handleKeyDown);
-		};
+		return () => window.removeEventListener('keydown', handleKeyDown);
 	});
 
-	// Queries
 	const systemStatusQuery = createQuery(
 		() => ({
 			queryKey: ['system', 'status'],
-			queryFn: async () => {
-				return await fetchApi('/system/status');
-			},
+			queryFn: async () => await fetchApi('/system/status'),
 			refetchInterval: 12000
 		}),
 		() => queryClient
@@ -91,7 +79,6 @@
 			queryKey: ['video', videoId],
 			queryFn: async () => {
 				const data = await fetchApi(`/videos/${videoId}`);
-				// Record view async
 				fetchApi(`/videos/${data.id || data.fileId || videoId}/view`, { method: 'POST' }).catch(
 					console.error
 				);
@@ -122,18 +109,12 @@
 		const data = videoQuery.data;
 		if (!data) return '';
 		const fileId =
-			data.fileId ||
-			data.streamtapeUrl?.match(/streamtape\.com\/(?:v|e)\/([A-Za-z0-9_-]+)/)?.[1];
-		if (fileId) {
-			return `https://streamtape.com/e/${fileId}/`;
-		}
-		if (data.streamtapeUrl) {
-			return data.streamtapeUrl.replace('streamtape.com/v/', 'streamtape.com/e/');
-		}
+			data.fileId || data.streamtapeUrl?.match(/streamtape\.com\/(?:v|e)\/([A-Za-z0-9_-]+)/)?.[1];
+		if (fileId) return `https://streamtape.com/e/${fileId}/`;
+		if (data.streamtapeUrl) return data.streamtapeUrl.replace('streamtape.com/v/', 'streamtape.com/e/');
 		return '';
 	});
 
-	// Mutations
 	const likeMutation = createMutation(
 		() => ({
 			mutationFn: async (action: 'like' | 'unlike') => {
@@ -154,7 +135,7 @@
 				});
 				return { previous };
 			},
-			onError: (err, newTodo, context: any) => {
+			onError: (_err, _vars, context: any) => {
 				queryClient.setQueryData(['video', videoId], context?.previous);
 			},
 			onSuccess: (data) => {
@@ -176,9 +157,7 @@
 
 	const subscribeMutation = createMutation(
 		() => ({
-			mutationFn: async () => {
-				return await fetchApi(`/users/${uploaderUsername}/subscribe`, { method: 'POST' });
-			},
+			mutationFn: async () => await fetchApi(`/users/${uploaderUsername}/subscribe`, { method: 'POST' }),
 			onSuccess: () => {
 				queryClient.invalidateQueries({ queryKey: ['profile', uploaderUsername] });
 			}
@@ -186,7 +165,6 @@
 		() => queryClient
 	);
 
-	// Handlers
 	function handleLike() {
 		if (!userState.user) return (window.location.href = '/login');
 		likeMutation.mutate(videoQuery.data?.isLiked ? 'unlike' : 'like');
@@ -198,350 +176,254 @@
 	}
 
 	function handleShare() {
-		navigator.clipboard.writeText(window.location.href);
-		alert('Link copied to clipboard!');
+		navigator.clipboard?.writeText(window.location.href).catch(() => {});
+		copied = true;
+		setTimeout(() => (copied = false), 2000);
 	}
 
 	function formatTimeAgo(dateString: string) {
-		const date = new Date(dateString);
-		const seconds = Math.floor((new Date().getTime() - date.getTime()) / 1000);
-		let interval = seconds / 31536000;
-		if (interval > 1) return Math.floor(interval) + ' years ago';
-		interval = seconds / 2592000;
-		if (interval > 1) return Math.floor(interval) + ' months ago';
-		interval = seconds / 86400;
-		if (interval > 1) return Math.floor(interval) + ' days ago';
-		interval = seconds / 3600;
-		if (interval > 1) return Math.floor(interval) + ' hours ago';
-		interval = seconds / 60;
-		if (interval > 1) return Math.floor(interval) + ' minutes ago';
-		return Math.floor(seconds) + ' seconds ago';
+		if (!dateString) return '';
+		const seconds = Math.floor((Date.now() - new Date(dateString).getTime()) / 1000);
+		if (seconds < 60) return 'just now';
+		const mins = Math.floor(seconds / 60);
+		if (mins < 60) return `${mins}m ago`;
+		const hrs = Math.floor(mins / 60);
+		if (hrs < 24) return `${hrs}h ago`;
+		const days = Math.floor(hrs / 24);
+		if (days < 30) return `${days}d ago`;
+		const months = Math.floor(days / 30);
+		if (months < 12) return `${months}mo ago`;
+		return `${Math.floor(months / 12)}y ago`;
+	}
+
+	function formatCount(n: number) {
+		const val = n || 0;
+		return new Intl.NumberFormat().format(val);
 	}
 </script>
 
 <svelte:head>
-	<title>{videoQuery.data ? `${videoQuery.data.title} - Aurahub` : 'Watch Video - Aurahub'}</title>
+	<title>{videoQuery.data ? `${videoQuery.data.title} - Aurahub` : 'Watch - Aurahub'}</title>
 </svelte:head>
 
-<div
-	class={`mx-auto grid grid-cols-1 gap-6 sm:gap-8 px-4 py-4 sm:py-6 lg:grid-cols-3 transition-all duration-300 ${
-		isTheaterMode ? 'max-w-[1920px]' : 'max-w-[1440px]'
-	}`}
->
-	<!-- Primary Column: Contains Player & Video Details/Comments -->
-	<div class={isTheaterMode ? 'contents' : 'space-y-6 lg:col-span-2 min-w-0'}>
-		<!-- Video Player Section -->
-		<div
-			class={`transition-all duration-300 ${
-				isTheaterMode ? 'col-span-1 lg:col-span-3 lg:col-start-1 lg:row-start-1' : ''
-			}`}
-		>
-		{#if videoQuery.isPending}
-			<Skeleton
-				class={`w-full rounded-2xl ${
-					isTheaterMode ? 'h-[50vh] sm:h-[65vh] lg:h-[78vh]' : 'aspect-video'
-				}`}
-			/>
-		{:else if videoQuery.isError}
-			<div
-				class="bg-muted flex aspect-video w-full flex-col items-center justify-center rounded-2xl border p-6 text-center"
-			>
-				<p class="text-destructive font-medium">
-					{videoQuery.error.message || 'Failed to load video.'}
-				</p>
-				<Button variant="outline" class="mt-4" onclick={() => videoQuery.refetch()}
-					>Try again</Button
+<div class="grid grid-cols-1 gap-6 pb-8 {isTheaterMode ? 'lg:grid-cols-[minmax(0,1fr)_360px]' : 'lg:grid-cols-[minmax(0,1fr)_360px]'}">
+	<!-- Primary column -->
+	<div class={isTheaterMode ? 'contents' : 'min-w-0 space-y-4'}>
+		<!-- Player -->
+		<div class={isTheaterMode ? 'lg:col-span-2 lg:col-start-1 lg:row-start-1' : ''}>
+			{#if videoQuery.isPending}
+				<Skeleton class="w-full {isTheaterMode ? 'h-[55vh] lg:h-[75vh]' : 'aspect-video'}" />
+			{:else if videoQuery.isError}
+				<div class="flex aspect-video w-full flex-col items-center justify-center rounded-[6px] border border-[var(--border)] bg-[var(--surface)] p-6 text-center" role="alert">
+					<h2 class="text-base font-semibold text-[var(--danger)]">Video unavailable</h2>
+					<p class="mt-1 max-w-md text-sm text-[var(--text-2)]">
+						{videoQuery.error.message || 'Failed to load video.'}
+					</p>
+					<div class="mt-3 flex gap-2">
+						<Button variant="outline" size="sm" onclick={() => videoQuery.refetch()}>Retry</Button>
+						<Button variant="outline" size="sm" href="/">Back to home</Button>
+					</div>
+				</div>
+			{:else if videoQuery.data}
+				<div
+					class="relative flex w-full items-center justify-center overflow-hidden rounded-[6px] bg-[#0a0b0d] {isTheaterMode
+						? 'h-[55vh] sm:h-[65vh] lg:h-[76vh] max-h-[840px]'
+						: 'aspect-video'}"
 				>
-			</div>
-		{:else if videoQuery.data}
-			<!-- Video Player with hover theater button -->
-			<div
-				class={`group relative flex w-full items-center justify-center overflow-hidden rounded-3xl border border-border/80 bg-black shadow-2xl shadow-black/60 transition-all duration-300 ${
-					isTheaterMode
-						? 'h-[50vh] sm:h-[65vh] lg:h-[78vh] max-h-[880px]'
-						: 'aspect-video'
-				}`}
-			>
-				<!-- Quick Hover Theater Mode Toggle Button -->
-				<button
-					type="button"
-					onclick={toggleTheaterMode}
-					class="absolute top-3 right-3 z-30 flex h-9 w-9 items-center justify-center rounded-xl bg-black/70 text-white/90 opacity-0 backdrop-blur-md border border-white/15 transition-all hover:bg-black/90 hover:scale-105 group-hover:opacity-100 shadow-md"
-					title={isTheaterMode ? 'Exit theater mode (T)' : 'Theater mode (T)'}
-					aria-label={isTheaterMode ? 'Exit theater mode' : 'Theater mode'}
-				>
-					{#if isTheaterMode}
-						<Minimize2 class="h-4 w-4" />
+					{#if videoQuery.data.isAdult && !contentModeState.isAdult}
+						<div class="flex max-w-md flex-col items-center p-6 text-center text-[#eceef0]">
+							<ShieldAlert class="mb-3 h-7 w-7 text-[#9ba3ab]" />
+							<h2 class="text-base font-semibold">18+ content</h2>
+							<p class="mt-1.5 text-sm text-[#9ba3ab]">
+								{#if userState.user?.showAdultContent}
+									Switch to 18+ mode to watch this video.
+								{:else}
+									Enable 18+ content in Settings to watch this video.
+								{/if}
+							</p>
+							<div class="mt-4 flex flex-wrap justify-center gap-2">
+								<Button variant="outline" size="sm" onclick={() => goto('/')}>Back to home</Button>
+								{#if userState.user?.showAdultContent}
+									<Button size="sm" onclick={() => setContentMode(true)}>Switch to 18+</Button>
+								{:else}
+									<Button size="sm" onclick={() => goto('/profile')}>Open settings</Button>
+								{/if}
+							</div>
+						</div>
+					{:else if isPlaybackFrozen && !userState.user?.isAdmin}
+						<div class="flex max-w-md flex-col items-center p-6 text-center text-[#eceef0]">
+							<AlertOctagon class="mb-3 h-7 w-7 text-[#9ba3ab]" />
+							<h2 class="text-base font-semibold">Playback paused</h2>
+							<p class="mt-1.5 text-sm text-[#9ba3ab]">
+								Video streaming is temporarily suspended. Metadata and comments remain available.
+							</p>
+							<Button variant="outline" size="sm" class="mt-4" onclick={() => goto('/')}>Back to home</Button>
+						</div>
+					{:else if embedUrl}
+						{#if isPlaybackFrozen && userState.user?.isAdmin}
+							<div class="absolute top-2 left-2 z-20 rounded-[6px] bg-[#121416]/90 px-2 py-1 text-xs font-medium text-[#7c9dff]">
+								Admin bypass active
+							</div>
+						{/if}
+						<iframe
+							src={embedUrl}
+							class="h-full w-full border-0"
+							allowfullscreen
+							allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+							title={videoQuery.data?.title || 'Video player'}
+						></iframe>
 					{:else}
-						<Tv class="h-4 w-4" />
+						<div class="flex flex-col items-center p-6 text-center text-[#eceef0]">
+							<Tv class="mb-2 h-6 w-6 text-[#9ba3ab]" />
+							<h2 class="text-base font-semibold">Video is still processing</h2>
+							<p class="mt-1 max-w-sm text-sm text-[#9ba3ab]">
+								The stream is being prepared. Check back shortly.
+							</p>
+						</div>
 					{/if}
-				</button>
+				</div>
+			{/if}
+		</div>
 
-				{#if videoQuery.data.isAdult && !contentModeState.isAdult}
-					<div class="flex max-w-md flex-col items-center justify-center p-8 text-center rounded-3xl border border-amber-500/30 bg-deep-slate/90 backdrop-blur-xl m-4 shadow-2xl">
-						<div
-							class="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border border-amber-500/30 bg-amber-500/15 text-amber-400"
-						>
-							<ShieldAlert class="h-8 w-8" />
+		<!-- Title, channel, actions, description, comments -->
+		<div class="min-w-0 space-y-4 {isTheaterMode ? 'lg:col-start-1 lg:row-start-2' : ''}">
+			{#if videoQuery.isPending}
+				<div class="space-y-3">
+					<Skeleton class="h-6 w-3/4" />
+					<div class="flex items-center gap-3 border-b border-[var(--border)] pb-4">
+						<Skeleton class="h-9 w-9 rounded-full" />
+						<div class="space-y-1.5">
+							<Skeleton class="h-3.5 w-32" />
+							<Skeleton class="h-3 w-20" />
 						</div>
-						<div
-							class="mb-2 inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/20 px-3.5 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-300"
-						>
-							18+ Age Restricted Video
+						<Skeleton class="ml-2 h-8 w-24" />
+					</div>
+					<Skeleton class="h-20 w-full" />
+				</div>
+			{:else if videoQuery.data}
+				<div class="space-y-3">
+					<div class="flex items-start gap-2 min-w-0">
+						<h1 class="min-w-0 flex-1 text-xl font-semibold leading-snug tracking-tight text-[var(--text)]">
+							{videoQuery.data.title}
+						</h1>
+						{#if videoQuery.data.isAdult}
+							<span class="mt-1 shrink-0 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-1.5 py-0.5 text-xs font-medium tabular-nums text-[var(--text-2)]">
+								18+
+							</span>
+						{/if}
+					</div>
+
+					<div class="flex flex-col gap-3 border-b border-[var(--border)] pb-4 sm:flex-row sm:items-center sm:justify-between">
+						<div class="flex items-center gap-3 min-w-0">
+							<a href={`/profile/${videoQuery.data.uploader.username}`} class="shrink-0">
+								<img
+									src={videoQuery.data.uploader.avatar ||
+										`https://api.dicebear.com/7.x/identicon/svg?seed=${videoQuery.data.uploader.username}`}
+									alt={videoQuery.data.uploader.username}
+									class="h-9 w-9 rounded-full border border-[var(--border)] object-cover"
+								/>
+							</a>
+							<div class="min-w-0">
+								<a
+									href={`/profile/${videoQuery.data.uploader.username}`}
+									class="block truncate text-sm font-semibold text-[var(--text)] hover:text-[var(--accent)]"
+								>
+									{videoQuery.data.uploader.username}
+								</a>
+								<span class="text-xs tabular-nums text-[var(--text-2)]">
+									{formatCount(subscriberCount)} subscribers
+								</span>
+							</div>
+							<Button
+								variant={isSubscribed ? 'secondary' : 'default'}
+								size="sm"
+								class="ml-1"
+								onclick={handleSubscribe}
+								disabled={subscribeMutation.isPending}
+							>
+								{isSubscribed ? 'Subscribed' : 'Subscribe'}
+							</Button>
 						</div>
-						<h2 class="mb-2 text-xl font-bold text-white">Mature Content Warning</h2>
-						<p class="mb-6 text-xs leading-relaxed text-zinc-300">
-							{#if userState.user?.showAdultContent}
-								This video contains mature material. Switch to 18+ mode using the header toggle or
-								confirm below to watch.
-							{:else}
-								This video contains mature material. You must enable 18+ content in your profile
-								settings before accessing this content.
-							{/if}
-						</p>
-						<div class="flex w-full flex-col justify-center gap-3 sm:flex-row">
+
+						<div class="flex flex-wrap items-center gap-2">
 							<Button
 								variant="outline"
 								size="sm"
-								class="rounded-full border-zinc-700 bg-zinc-900/80 text-zinc-200 hover:bg-zinc-800"
-								onclick={() => goto('/')}
+								class={videoQuery.data.isLiked ? 'border-[var(--accent)] text-[var(--accent)]' : ''}
+								onclick={handleLike}
 							>
-								Return to Safety
+								<ThumbsUp class="h-3.5 w-3.5 {videoQuery.data.isLiked ? 'fill-current' : ''}" />
+								<span class="tabular-nums">{formatCount(videoQuery.data.likesCount)}</span>
 							</Button>
-							{#if userState.user?.showAdultContent}
-								<Button
-									size="sm"
-									class="rounded-full bg-amber-600 font-semibold text-white hover:bg-amber-500 shadow-md shadow-amber-600/25"
-									onclick={() => setContentMode(true)}
-								>
-									I am 18+ - Watch Video
-								</Button>
-							{:else}
-								<Button
-									size="sm"
-									class="rounded-full bg-amber-600 font-semibold text-white hover:bg-amber-500 shadow-md shadow-amber-600/25"
-									onclick={() => goto('/settings')}
-								>
-									Enable 18+ in Settings
-								</Button>
-							{/if}
-						</div>
-					</div>
-				{:else if isPlaybackFrozen && !userState.user?.isAdmin}
-					<!-- Emergency Playback Freeze (Content Blackout) Screen -->
-					<div
-						class="relative z-10 flex h-full max-w-lg flex-col items-center justify-center p-8 text-center rounded-3xl border border-rose-500/40 bg-deep-slate/90 backdrop-blur-xl m-4 shadow-2xl"
-					>
-						<div
-							class="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border border-rose-500/40 bg-rose-500/15 text-rose-400 shadow-lg shadow-rose-950/50"
-						>
-							<AlertOctagon class="h-8 w-8 animate-pulse" />
-						</div>
-						<div
-							class="mb-3 inline-flex items-center gap-1.5 rounded-full border border-rose-500/40 bg-rose-500/20 px-3.5 py-1 text-xs font-black uppercase tracking-wider text-rose-300"
-						>
-							Playback Blackout Active
-						</div>
-						<h2 class="mb-2 text-xl font-black text-white">Video Playback Temporarily Frozen</h2>
-						<p class="mb-6 text-xs leading-relaxed text-zinc-300">
-							Platform video streaming has been paused by Aurahub administration under an emergency kill switch. Video metadata, descriptions, and comments remain visible.
-						</p>
-						<Button
-							variant="outline"
-							size="sm"
-							class="rounded-full border-zinc-700 bg-zinc-900 text-zinc-200 hover:bg-zinc-800 text-xs"
-							onclick={() => goto('/')}
-						>
-							Browse Platform Feed
-						</Button>
-					</div>
-				{:else if embedUrl}
-					{#if isPlaybackFrozen && userState.user?.isAdmin}
-						<div
-							class="absolute top-3 left-3 z-30 flex items-center gap-1.5 rounded-full border border-amber-500/50 bg-amber-950/90 px-3 py-1 text-[11px] font-bold text-amber-300 backdrop-blur-md shadow-md"
-						>
-							<Zap class="h-3.5 w-3.5 fill-amber-300 animate-pulse" />
-							<span>Admin Playback Bypass Active</span>
-						</div>
-					{/if}
-					<iframe
-						src={embedUrl}
-						class="h-full w-full border-0"
-						allowfullscreen
-						allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-						title={videoQuery.data?.title || 'Video player'}
-					></iframe>
-				{:else}
-					<div
-						class="flex aspect-video w-full flex-col items-center justify-center p-6 text-center"
-					>
-						<div
-							class="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-secondary border border-border/80 text-muted-foreground"
-						>
-							<Tv class="h-8 w-8" />
-						</div>
-						<h3 class="text-lg font-semibold text-foreground">Video Processing</h3>
-						<p class="mt-1 text-xs text-muted-foreground max-w-sm">
-							This video stream is currently being prepared. Please check back in a few moments.
-						</p>
-					</div>
-				{/if}
-			</div>
-		{/if}
-	</div>
-
-	<!-- Video Info & Comments Section -->
-	<div
-		class={`space-y-6 transition-all duration-300 min-w-0 ${
-			isTheaterMode ? 'col-span-1 lg:col-span-2 lg:col-start-1 lg:row-start-2' : ''
-		}`}
-	>
-		{#if videoQuery.isPending}
-			<div class="space-y-4">
-				<Skeleton class="h-8 w-3/4 rounded-xl" />
-				<div class="flex gap-4">
-					<Skeleton class="h-12 w-12 rounded-full" />
-					<Skeleton class="h-12 w-1/4 rounded-xl" />
-				</div>
-			</div>
-		{:else if videoQuery.data}
-			<!-- Video Info -->
-			<div class="space-y-4 min-w-0">
-				<div class="flex items-start gap-2 min-w-0">
-					<h1 class="text-xl sm:text-2xl font-bold tracking-tight text-foreground break-words [overflow-wrap:anywhere] min-w-0 flex-1">{videoQuery.data.title}</h1>
-					{#if videoQuery.data.isAdult}
-						<span
-							class="mt-1 shrink-0 rounded-full border border-rose-500/30 bg-rose-500/15 px-2.5 py-0.5 text-xs font-bold text-rose-400"
-							>18+</span
-						>
-					{/if}
-				</div>
-
-				<div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-					<div class="flex items-center gap-3.5">
-						<a href={`/profile/${videoQuery.data.uploader.username}`} class="shrink-0">
-							<img
-								src={videoQuery.data.uploader.avatar ||
-									`https://api.dicebear.com/7.x/identicon/svg?seed=${videoQuery.data.uploader.username}`}
-								alt={videoQuery.data.uploader.username}
-								class="h-11 w-11 rounded-full border border-border/80 object-cover"
-							/>
-						</a>
-						<div class="flex flex-col">
-							<a
-								href={`/profile/${videoQuery.data.uploader.username}`}
-								class="text-base font-semibold text-foreground transition-colors hover:text-primary"
+							<Button variant="outline" size="sm" onclick={handleShare}>
+								{#if copied}
+									<Check class="h-3.5 w-3.5 text-[var(--accent)]" />
+									<span>Copied</span>
+								{:else}
+									<Share2 class="h-3.5 w-3.5" />
+									<span>Share</span>
+								{/if}
+							</Button>
+							<Button variant="outline" size="sm" onclick={() => (isSaveModalOpen = true)}>
+								<ListPlus class="h-3.5 w-3.5" />
+								<span>Save</span>
+							</Button>
+							<Button
+								variant="outline"
+								size="sm"
+								class="hidden sm:inline-flex {isTheaterMode ? 'border-[var(--accent)] text-[var(--accent)]' : ''}"
+								onclick={toggleTheaterMode}
+								title="Toggle theater mode (T)"
 							>
-								{videoQuery.data.uploader.username}
-							</a>
-							<span class="text-muted-foreground text-xs">{subscriberCount} subscribers</span>
+								{#if isTheaterMode}
+									<Minimize2 class="h-3.5 w-3.5" />
+									<span>Default view</span>
+								{:else}
+									<Tv class="h-3.5 w-3.5" />
+									<span>Theater</span>
+								{/if}
+							</Button>
 						</div>
-						<Button
-							variant={isSubscribed ? 'secondary' : 'default'}
-							class="ml-2 rounded-full px-5 text-xs font-semibold shadow-xs"
-							onclick={handleSubscribe}
-							disabled={subscribeMutation.isPending}
-						>
-							{isSubscribed ? 'Subscribed' : 'Subscribe'}
-						</Button>
 					</div>
 
-					<div class="hide-scrollbar flex items-center gap-2 overflow-x-auto pb-2 sm:pb-0">
-						<Button
-							variant="secondary"
-							class={`rounded-full px-4 text-xs font-semibold border border-border/60 transition-all ${videoQuery.data.isLiked ? 'text-primary border-primary/40 bg-primary/10' : ''}`}
-							onclick={handleLike}
-						>
-							<ThumbsUp class="mr-2 h-3.5 w-3.5 {videoQuery.data.isLiked ? 'fill-primary text-primary' : ''}" />
-							<span>{videoQuery.data.likesCount}</span>
-						</Button>
-						<Button variant="secondary" class="rounded-full px-4 text-xs font-semibold border border-border/60" onclick={handleShare}>
-							<Share2 class="mr-2 h-3.5 w-3.5" />
-							Share
-						</Button>
-						<Button
-							variant="secondary"
-							class="rounded-full px-4 text-xs font-semibold border border-border/60"
-							onclick={() => (isSaveModalOpen = true)}
-						>
-							<ListPlus class="mr-2 h-3.5 w-3.5" />
-							Save
-						</Button>
-						<Button
-							variant="secondary"
-							class={`rounded-full px-4 text-xs font-semibold border border-border/60 transition-all ${
-								isTheaterMode
-									? 'bg-primary text-primary-foreground border-primary hover:bg-primary/90 shadow-sm shadow-primary/20'
-									: ''
-							}`}
-							onclick={toggleTheaterMode}
-							title="Toggle theater mode (T)"
-						>
-							{#if isTheaterMode}
-								<Minimize2 class="mr-2 h-3.5 w-3.5" />
-								Default View
-							{:else}
-								<Tv class="mr-2 h-3.5 w-3.5" />
-								Theater Mode
-							{/if}
-						</Button>
+					<!-- Description -->
+					<div class="rounded-[6px] bg-[var(--surface)] px-4 py-3 text-sm">
+						<p class="mb-1.5 text-xs font-semibold tabular-nums text-[var(--text)]">
+							{formatCount(videoQuery.data.views)} views · {formatTimeAgo(
+								videoQuery.data.createdAt || new Date().toISOString()
+							)}
+						</p>
+						<p class="whitespace-pre-wrap leading-relaxed text-[var(--text)]">
+							{videoQuery.data.description || 'No description provided.'}
+						</p>
+
+						{#if videoQuery.data.tags && videoQuery.data.tags.length > 0}
+							<div class="mt-3 flex flex-wrap gap-2 text-xs">
+								{#each videoQuery.data.tags as tag}
+									<a
+										href={`/search?q=${encodeURIComponent(tag.startsWith('#') ? tag : '#' + tag)}`}
+										class="text-[var(--accent)] hover:underline"
+									>
+										#{tag.replace(/^#+/, '')}
+									</a>
+								{/each}
+							</div>
+						{/if}
 					</div>
 				</div>
 
-				<!-- Description Box -->
-				<div class="bg-card border border-border/70 rounded-2xl p-5 text-sm transition-all shadow-xs">
-					<div class="mb-2 font-semibold text-foreground text-xs sm:text-sm">
-						{videoQuery.data.views} views • {formatTimeAgo(
-							videoQuery.data.createdAt || new Date().toISOString()
-						)}
-					</div>
-					<div class="text-muted-foreground leading-relaxed whitespace-pre-wrap text-xs sm:text-sm">
-						{videoQuery.data.description || 'No description provided.'}
-					</div>
+				<WatchComments
+					{videoId}
+					resolvedVideoId={videoQuery.data.id}
+					{uploaderUsername}
+					uploaderId={videoQuery.data.uploaderId || videoQuery.data.uploader?.id}
+				/>
 
-					{#if videoQuery.data.tags && videoQuery.data.tags.length > 0}
-						<div class="mt-4 flex flex-wrap items-center gap-2 border-t border-border/50 pt-3">
-							{#each videoQuery.data.tags as tag}
-								<a
-									href={`/search?q=${encodeURIComponent(tag.startsWith('#') ? tag : '#' + tag)}`}
-									class="inline-flex items-center gap-1 rounded-full border border-primary/25 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary transition-all hover:bg-primary hover:text-primary-foreground hover:shadow-xs"
-								>
-									<Hash class="h-3 w-3" />
-									<span>{tag.replace(/^#+/, '')}</span>
-								</a>
-							{/each}
-						</div>
-					{/if}
-				</div>
-			</div>
-
-			<!-- Comments Section Component -->
-			<WatchComments
-				{videoId}
-				resolvedVideoId={videoQuery.data.id}
-				{uploaderUsername}
-				uploaderId={videoQuery.data.uploaderId || videoQuery.data.uploader?.id}
-			/>
-
-			<SaveToPlaylistModal videoId={videoQuery.data.id} bind:isOpen={isSaveModalOpen} />
-		{/if}
+				<SaveToPlaylistModal videoId={videoQuery.data.id} bind:isOpen={isSaveModalOpen} />
+			{/if}
+		</div>
 	</div>
-</div>
 
-	<!-- Sidebar Recommendations & Playlist Queue Area -->
-	<WatchSidebar
-		{videoId}
-		{playlistId}
-		{isTheaterMode}
-	/>
+	<!-- Up next (right on desktop, below on mobile) -->
+	<WatchSidebar {videoId} {playlistId} {isTheaterMode} />
 </div>
-
-<style>
-	.hide-scrollbar::-webkit-scrollbar {
-		display: none;
-	}
-	.hide-scrollbar {
-		-ms-overflow-style: none;
-		scrollbar-width: none;
-	}
-</style>

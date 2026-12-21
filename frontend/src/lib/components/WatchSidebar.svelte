@@ -49,10 +49,9 @@
 		() => ({
 			queryKey: ['suggestions', videoId, contentModeState.isAdult, sidebarSeed],
 			queryFn: async ({ pageParam = 1 }) => {
-				const res = await fetchApi(
+				return await fetchApi(
 					`/videos/suggestions?exclude=${videoId}&limit=10&page=${pageParam}&seed=${sidebarSeed}`
 				);
-				return res;
 			},
 			getNextPageParam: (lastPage: any) => {
 				return lastPage.currentPage < lastPage.totalPages ? lastPage.currentPage + 1 : undefined;
@@ -65,10 +64,12 @@
 	function infiniteScroll(node: HTMLElement) {
 		const observer = new IntersectionObserver(
 			(entries) => {
-				if (entries[0].isIntersecting) {
-					if (suggestionsQuery.hasNextPage && !suggestionsQuery.isFetchingNextPage) {
-						suggestionsQuery.fetchNextPage();
-					}
+				if (
+					entries[0].isIntersecting &&
+					suggestionsQuery.hasNextPage &&
+					!suggestionsQuery.isFetchingNextPage
+				) {
+					suggestionsQuery.fetchNextPage();
 				}
 			},
 			{ rootMargin: '200px' }
@@ -82,62 +83,73 @@
 	}
 
 	function formatTimeAgo(dateString: string) {
-		const date = new Date(dateString);
-		const seconds = Math.floor((new Date().getTime() - date.getTime()) / 1000);
-		let interval = seconds / 31536000;
-		if (interval > 1) return Math.floor(interval) + ' years ago';
-		interval = seconds / 2592000;
-		if (interval > 1) return Math.floor(interval) + ' months ago';
-		interval = seconds / 86400;
-		if (interval > 1) return Math.floor(interval) + ' days ago';
-		interval = seconds / 3600;
-		if (interval > 1) return Math.floor(interval) + ' hours ago';
-		interval = seconds / 60;
-		if (interval > 1) return Math.floor(interval) + ' minutes ago';
-		return Math.floor(seconds) + ' seconds ago';
+		if (!dateString) return '';
+		const seconds = Math.floor((Date.now() - new Date(dateString).getTime()) / 1000);
+		if (seconds < 60) return 'just now';
+		const mins = Math.floor(seconds / 60);
+		if (mins < 60) return `${mins}m ago`;
+		const hrs = Math.floor(mins / 60);
+		if (hrs < 24) return `${hrs}h ago`;
+		const days = Math.floor(hrs / 24);
+		if (days < 30) return `${days}d ago`;
+		const months = Math.floor(days / 30);
+		if (months < 12) return `${months}mo ago`;
+		return `${Math.floor(months / 12)}y ago`;
+	}
+
+	function formatViews(count: number) {
+		const n = count || 0;
+		if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+		if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
+		return `${n}`;
+	}
+
+	function formatDuration(seconds: number) {
+		if (!seconds) return '';
+		const h = Math.floor(seconds / 3600);
+		const m = Math.floor((seconds % 3600) / 60);
+		const s = Math.floor(seconds % 60);
+		if (h > 0) return `${h}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+		return `${m}:${s.toString().padStart(2, '0')}`;
 	}
 </script>
 
-<div
-	class={`col-span-1 flex h-full flex-col space-y-4 transition-all duration-300 min-w-0 ${
-		isTheaterMode ? 'lg:col-span-1 lg:col-start-3 lg:row-start-2' : 'lg:col-span-1'
-	}`}
+<aside
+	aria-label="Up next"
+	class="flex min-w-0 flex-col gap-3 {isTheaterMode ? 'lg:col-start-2 lg:row-start-2' : ''}"
 >
 	{#if playlistQuery.isPending && playlistId}
-		<Skeleton class="h-64 rounded-2xl" />
+		<Skeleton class="h-56 w-full" />
 	{:else if playlistQuery.data && playlistQuery.data.videos}
-		<div class="bg-card flex max-h-[500px] flex-col rounded-2xl border border-border/70 shadow-sm min-w-0 overflow-hidden">
-			<div class="bg-secondary/40 border-b border-border/50 p-4 min-w-0">
-				<h3 class="line-clamp-1 text-base font-bold text-foreground break-words [overflow-wrap:anywhere]">{playlistQuery.data.title}</h3>
-				<p class="text-muted-foreground mt-1 text-xs">
-					{playlistQuery.data.owner?.username || 'Playlist'} • {playlistQuery.data.videos.findIndex(
+		<div class="flex max-h-[420px] min-w-0 flex-col overflow-hidden rounded-[6px] border border-[var(--border)] bg-[var(--bg)]">
+			<div class="border-b border-[var(--border)] bg-[var(--surface)] px-3 py-2.5">
+				<h2 class="truncate text-sm font-semibold text-[var(--text)]">{playlistQuery.data.title}</h2>
+				<p class="text-xs tabular-nums text-[var(--text-2)]">
+					{playlistQuery.data.owner?.username || 'Playlist'} · {playlistQuery.data.videos.findIndex(
 						(v: any) => v.fileId === videoId || v.id === videoId
-					) + 1} / {playlistQuery.data.videos.length}
+					) + 1}/{playlistQuery.data.videos.length}
 				</p>
 			</div>
-			<div class="custom-scrollbar flex-1 overflow-y-auto">
+			<div class="flex-1 overflow-y-auto divide-y divide-[var(--border)]">
 				{#each playlistQuery.data.videos as pv, i}
+					{@const active = pv.fileId === videoId || pv.id === videoId}
 					<a
 						href={`/watch/${pv.fileId || pv.id}?list=${playlistId}`}
-						class={`hover:bg-secondary/60 flex gap-3 p-3 transition-colors min-w-0 ${pv.fileId === videoId || pv.id === videoId ? 'border-primary bg-primary/10 border-l-2 text-primary font-semibold' : ''}`}
+						class="flex min-w-0 items-center gap-2.5 px-2.5 py-2 transition-colors duration-150 hover:bg-[var(--surface)] {active ? 'bg-[var(--surface)]' : ''}"
 					>
-						<div
-							class="text-muted-foreground flex w-5 shrink-0 items-center justify-center text-xs"
-						>
-							{#if pv.fileId === videoId || pv.id === videoId}
-								<Play class="fill-primary text-primary h-3.5 w-3.5" />
+						<div class="flex w-4 shrink-0 items-center justify-center text-xs tabular-nums text-[var(--text-2)]">
+							{#if active}
+								<Play class="h-3 w-3 fill-[var(--accent)] text-[var(--accent)]" />
 							{:else}
-								<span class="text-muted-silver">{i + 1}</span>
+								{i + 1}
 							{/if}
 						</div>
-						<VideoThumbnail video={pv} class="h-[72px] w-32 shrink-0 rounded-xl border border-border/60" />
-						<div class="flex flex-1 flex-col justify-start overflow-hidden min-w-0">
-							<h4
-								class={`line-clamp-2 text-xs leading-snug font-semibold break-words [overflow-wrap:anywhere] ${pv.fileId === videoId || pv.id === videoId ? 'text-primary' : 'text-foreground'}`}
-							>
+						<VideoThumbnail video={pv} class="h-12 w-[86px] shrink-0" />
+						<div class="min-w-0 flex-1">
+							<h3 class="line-clamp-2 text-xs font-medium leading-snug {active ? 'text-[var(--accent)]' : 'text-[var(--text)]'}">
 								{pv.title}
-							</h4>
-							<span class="text-muted-foreground mt-1 text-[11px]">
+							</h3>
+							<span class="block truncate text-xs text-[var(--text-2)]">
 								{pv.uploader?.username || 'Unknown'}
 							</span>
 						</div>
@@ -147,14 +159,14 @@
 		</div>
 	{/if}
 
-	<div class="mt-1 flex items-center justify-between border-b border-border/40 pb-2">
-		<h3 class="text-base font-bold text-foreground">Up Next</h3>
+	<div class="flex items-center justify-between border-b border-[var(--border)] pb-2">
+		<h2 class="text-sm font-semibold text-[var(--text)]">Up next</h2>
 		<Button
 			variant="ghost"
-			size="sm"
-			class="h-7 w-7 p-0 rounded-full text-muted-foreground hover:text-foreground hover:bg-secondary/60"
+			size="icon-xs"
 			onclick={refreshSuggestions}
-			title="Shuffle Up Next recommendations"
+			title="Refresh recommendations"
+			aria-label="Refresh recommendations"
 		>
 			<RotateCw class="h-3.5 w-3.5 {suggestionsQuery.isFetching ? 'animate-spin' : ''}" />
 		</Button>
@@ -163,44 +175,45 @@
 	{#if suggestionsQuery.isPending}
 		<div class="flex flex-col gap-3">
 			{#each Array(6) as _}
-				<div class="flex gap-3">
-					<Skeleton class="h-22 w-36 rounded-xl shrink-0" />
-					<div class="flex-1 space-y-2 py-1">
-						<Skeleton class="h-4 w-full rounded-lg" />
-						<Skeleton class="h-3 w-3/4 rounded-lg" />
-						<Skeleton class="mt-2 h-3 w-1/2 rounded-lg" />
+				<div class="flex gap-2.5">
+					<Skeleton class="aspect-video w-[144px] shrink-0" />
+					<div class="flex-1 space-y-1.5">
+						<Skeleton class="h-3.5 w-full" />
+						<Skeleton class="h-3.5 w-2/3" />
+						<Skeleton class="h-3 w-1/2" />
 					</div>
 				</div>
 			{/each}
 		</div>
 	{:else if suggestionsQuery.data}
-		<div class="flex flex-col gap-2.5">
+		<div class="flex flex-col gap-3">
 			{#each suggestionsQuery.data.pages as page}
-				{#each (page.videos || []).filter((v: any) => !v.isShort) as nextVideo}
+				{#each (page.videos || []).filter((v: any) => !v.isShort) as nextVideo (nextVideo.id || nextVideo.fileId)}
 					<a
 						href={`/watch/${nextVideo.fileId || nextVideo.id}`}
-						class="group hover:bg-secondary/50 -mx-1.5 flex items-start gap-3 rounded-2xl p-2 transition-colors"
+						class="group flex min-w-0 items-start gap-2.5 rounded-[6px]"
 					>
-						<div
-							class="relative aspect-video w-36 sm:w-40 shrink-0 overflow-hidden rounded-xl border border-border/60 bg-card shadow-xs group-hover:border-primary/40 transition-colors"
-						>
-							<VideoThumbnail video={nextVideo} class="h-full w-full">
-								<WatchLaterButton videoId={nextVideo.id} />
-							</VideoThumbnail>
-						</div>
-						<div class="flex flex-1 flex-col py-0.5 min-w-0 overflow-hidden">
-							<h4
-								class="line-clamp-2 text-xs sm:text-sm leading-snug font-semibold text-foreground transition-colors group-hover:text-primary break-words [overflow-wrap:anywhere]"
+						<VideoThumbnail video={nextVideo} class="aspect-video w-[144px] shrink-0 sm:w-[152px]">
+							<WatchLaterButton videoId={nextVideo.id} />
+							{#if nextVideo.duration}
+								<span class="absolute right-1 bottom-1 rounded-[6px] bg-[#121416]/85 px-1.5 py-0.5 text-xs font-medium leading-4 tabular-nums text-[#eceef0]">
+									{formatDuration(nextVideo.duration)}
+								</span>
+							{/if}
+						</VideoThumbnail>
+						<div class="flex min-w-0 flex-1 flex-col gap-0.5">
+							<h3
+								class="line-clamp-2 text-sm font-medium leading-snug text-[var(--text)] transition-colors duration-150 group-hover:text-[var(--accent)]"
 								title={nextVideo.title}
 							>
 								{nextVideo.title}
-							</h4>
-							<span class="text-muted-foreground mt-1 text-[11px] font-medium">
+							</h3>
+							<span class="truncate text-xs text-[var(--text-2)]">
 								{nextVideo.uploader?.username || 'Unknown'}
 							</span>
-							<span class="text-muted-silver mt-0.5 text-[10px]">
-								{nextVideo.views || 0} views • {formatTimeAgo(
-									nextVideo.createdAt || nextVideo.created_at || new Date().toISOString()
+							<span class="text-xs tabular-nums text-[var(--text-2)]">
+								{formatViews(nextVideo.views)} views · {formatTimeAgo(
+									nextVideo.createdAt || nextVideo.created_at
 								)}
 							</span>
 						</div>
@@ -209,16 +222,14 @@
 			{/each}
 
 			{#if suggestionsQuery.hasNextPage}
-				<div use:infiniteScroll class="flex justify-center py-4">
+				<div use:infiniteScroll class="flex justify-center py-3">
 					{#if suggestionsQuery.isFetchingNextPage}
-						<Loader2 class="text-primary h-5 w-5 animate-spin" />
+						<Loader2 class="h-4 w-4 animate-spin text-[var(--text-2)]" />
 					{/if}
 				</div>
 			{/if}
 		</div>
 	{:else}
-		<div class="border-border/60 flex gap-2 rounded-2xl border-2 border-dashed p-6 text-center">
-			<span class="text-muted-foreground text-xs sm:text-sm">No recommendations found.</span>
-		</div>
+		<p class="py-4 text-sm text-[var(--text-2)]">No recommendations available.</p>
 	{/if}
-</div>
+</aside>
