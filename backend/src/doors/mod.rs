@@ -164,6 +164,10 @@ pub fn build_router(state: AppState) -> Router {
         )
         .route("/actions/flush-cache", post(treetop::flush_cache))
         .route("/actions/wipe-all", post(treetop::wipe_all_data))
+        .route("/forager", get(treetop::forager_status))
+        .route("/forager/run", post(treetop::forager_run))
+        .route("/forager/stop", post(treetop::forager_stop))
+        .route("/forager/pause", post(treetop::forager_pause))
         .route(
             "/kill-switches",
             get(treetop::get_kill_switches).post(treetop::toggle_kill_switch),
@@ -250,6 +254,7 @@ mod tests {
             cache: None,
             opensearch: None,
             courier: None,
+            forager: Arc::new(crate::forager::ForagerHandle::disabled()),
             config: Arc::new(Config {
                 database_url: String::new(),
                 valkey_url: String::new(),

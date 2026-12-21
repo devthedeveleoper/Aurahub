@@ -11,6 +11,7 @@
 //! recorded in `synced_titles` once saved to PostgreSQL.
 
 use std::collections::{HashMap, HashSet};
+use std::sync::Mutex;
 use std::time::Duration;
 
 use chrono::{DateTime, Utc};
@@ -18,8 +19,8 @@ use futures_util::TryStreamExt;
 use mongodb::bson::{DateTime as BsonDateTime, Document, doc};
 use mongodb::options::{ClientOptions, IndexOptions};
 use mongodb::{Client, Collection, IndexModel};
-use serde::Deserialize;
-use tokio::sync::watch;
+use serde::{Deserialize, Serialize};
+use tokio::sync::{Notify, watch};
 use tokio::task::JoinHandle;
 use tracing::{info, warn};
 use uuid::Uuid;
@@ -27,9 +28,11 @@ use uuid::Uuid;
 use crate::courier::{TOPIC_VIDEO_LIFECYCLE, VideoLifecycleEvent};
 use crate::heart::AppState;
 use crate::lantern::VideoDocument;
+use crate::pantry::Config;
 use crate::stream_buddy::{
     is_rate_limit_error, poll_remote_upload, trigger_remote_upload, validate_public_video_url,
 };
+use crate::switches::{SWITCH_FORAGER_PAUSED, is_kill_switch_active};
 use crate::vault::invalidate_feed_cache;
 
 const SYNC_INTERVAL: Duration = Duration::from_secs(15 * 60);
@@ -37,6 +40,179 @@ const STARTUP_DELAY: Duration = Duration::from_secs(10);
 const INTER_UPLOAD_COOLDOWN: Duration = Duration::from_secs(10);
 const RATE_LIMIT_MAX_RETRIES: u32 = 4;
 const MONGO_BATCH_SIZE: usize = 1000;
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ForagerProgress {
+    pub processed: usize,
+    pub total: usize,
+    pub remote_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct ForagerCycleSummary {
+    pub platform_unique: usize,
+    pub reconciled_inserted: usize,
+    pub reconciled_updated: usize,
+    pub reconciled_deleted: usize,
+    pub scanned_links: usize,
+    pub pending_titles: usize,
+    pub uploaded: usize,
+    pub skipped: usize,
+    pub failed: usize,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ForagerStatus {
+    pub enabled: bool,
+    pub running: bool,
+    pub paused: bool,
+    pub phase: String,
+    pub source_collection: String,
+    pub tracking_collection: String,
+    pub interval_minutes: u64,
+    pub last_started_at: Option<DateTime<Utc>>,
+    pub last_finished_at: Option<DateTime<Utc>>,
+    pub next_run_at: Option<DateTime<Utc>>,
+    pub last_error: Option<String>,
+    pub progress: Option<ForagerProgress>,
+    pub last_cycle: Option<ForagerCycleSummary>,
+}
+
+/// Shared runtime handle for inspecting and controlling Forager from the admin API.
+pub struct ForagerHandle {
+    trigger: Notify,
+    stop_tx: watch::Sender<bool>,
+    status: Mutex<ForagerStatus>,
+}
+
+impl ForagerHandle {
+    pub fn new(cfg: &Config) -> Self {
+        let enabled = !cfg.mongo_uri.trim().is_empty();
+        let (stop_tx, _) = watch::channel(false);
+        Self {
+            trigger: Notify::new(),
+            stop_tx,
+            status: Mutex::new(ForagerStatus {
+                enabled,
+                running: false,
+                paused: false,
+                phase: if enabled { "idle" } else { "disabled" }.to_string(),
+                source_collection: cfg.mongo_collection.clone(),
+                tracking_collection: cfg.mongo_sync_collection.clone(),
+                interval_minutes: SYNC_INTERVAL.as_secs() / 60,
+                last_started_at: None,
+                last_finished_at: None,
+                next_run_at: None,
+                last_error: None,
+                progress: None,
+                last_cycle: None,
+            }),
+        }
+    }
+
+    #[cfg(test)]
+    pub fn disabled() -> Self {
+        let (stop_tx, _) = watch::channel(false);
+        Self {
+            trigger: Notify::new(),
+            stop_tx,
+            status: Mutex::new(ForagerStatus {
+                enabled: false,
+                running: false,
+                paused: false,
+                phase: "disabled".to_string(),
+                source_collection: "links".to_string(),
+                tracking_collection: "synced_titles".to_string(),
+                interval_minutes: SYNC_INTERVAL.as_secs() / 60,
+                last_started_at: None,
+                last_finished_at: None,
+                next_run_at: None,
+                last_error: None,
+                progress: None,
+                last_cycle: None,
+            }),
+        }
+    }
+
+    pub fn snapshot(&self, paused: bool) -> ForagerStatus {
+        let mut s = self.status.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        s.paused = paused;
+        if s.enabled && !s.running && paused {
+            s.phase = "paused".to_string();
+        }
+        s
+    }
+
+    pub fn trigger_now(&self) -> Result<(), &'static str> {
+        let s = self.status.lock().unwrap_or_else(|e| e.into_inner());
+        if !s.enabled {
+            return Err("Forager is disabled (MONGO_URI is not configured).");
+        }
+        if s.running {
+            return Err("Forager is already running a sync cycle.");
+        }
+        drop(s);
+        self.trigger.notify_one();
+        Ok(())
+    }
+
+    pub fn request_stop(&self) -> bool {
+        let mut s = self.status.lock().unwrap_or_else(|e| e.into_inner());
+        if !s.running {
+            return false;
+        }
+        s.phase = "stopping".to_string();
+        drop(s);
+        let _ = self.stop_tx.send(true);
+        true
+    }
+
+    fn set_phase(&self, phase: &str) {
+        let mut s = self.status.lock().unwrap_or_else(|e| e.into_inner());
+        s.phase = phase.to_string();
+    }
+
+    fn set_progress(&self, processed: usize, total: usize, remote_id: Option<String>) {
+        let mut s = self.status.lock().unwrap_or_else(|e| e.into_inner());
+        s.progress = Some(ForagerProgress {
+            processed,
+            total,
+            remote_id,
+        });
+    }
+
+    fn set_next_run(&self, delay: Duration) {
+        let mut s = self.status.lock().unwrap_or_else(|e| e.into_inner());
+        s.next_run_at = Some(Utc::now() + chrono::Duration::seconds(delay.as_secs() as i64));
+    }
+
+    fn begin_cycle(&self) -> watch::Receiver<bool> {
+        self.stop_tx.send_replace(false);
+        let mut s = self.status.lock().unwrap_or_else(|e| e.into_inner());
+        s.running = true;
+        s.phase = "reconciling".to_string();
+        s.last_started_at = Some(Utc::now());
+        s.next_run_at = None;
+        s.last_error = None;
+        s.progress = None;
+        self.stop_tx.subscribe()
+    }
+
+    fn finish_cycle(&self, summary: Option<ForagerCycleSummary>, error: Option<String>) {
+        let mut s = self.status.lock().unwrap_or_else(|e| e.into_inner());
+        s.running = false;
+        s.phase = "idle".to_string();
+        s.last_finished_at = Some(Utc::now());
+        s.progress = None;
+        if let Some(sum) = summary {
+            s.last_cycle = Some(sum);
+        }
+        s.last_error = error;
+    }
+}
 
 #[derive(Debug, Clone, Deserialize)]
 struct ScrapedLink {
@@ -288,8 +464,10 @@ pub fn spawn(state: AppState, mut shutdown: watch::Receiver<bool>) -> Option<Joi
         );
 
         // Short startup delay so HTTP listener binds cleanly before the first pass.
+        state.forager.set_next_run(STARTUP_DELAY);
         tokio::select! {
             _ = shutdown.changed() => return,
+            _ = state.forager.trigger.notified() => {}
             _ = tokio::time::sleep(STARTUP_DELAY) => {}
         }
 
@@ -297,12 +475,29 @@ pub fn spawn(state: AppState, mut shutdown: watch::Receiver<bool>) -> Option<Joi
             if *shutdown.borrow() {
                 break;
             }
-            if let Err(err) = run_sync_cycle(&state, &mut shutdown).await {
-                warn!("[Forager] Sync cycle error: {err}");
+            if is_kill_switch_active(&state, SWITCH_FORAGER_PAUSED).await {
+                state.forager.set_phase("paused");
+                state.forager.set_next_run(SYNC_INTERVAL);
+                tokio::select! {
+                    _ = shutdown.changed() => break,
+                    _ = state.forager.trigger.notified() => continue,
+                    _ = tokio::time::sleep(SYNC_INTERVAL) => continue,
+                }
             }
 
+            let mut stop_rx = state.forager.begin_cycle();
+            match run_sync_cycle(&state, &mut shutdown, &mut stop_rx).await {
+                Ok(summary) => state.forager.finish_cycle(Some(summary), None),
+                Err(err) => {
+                    warn!("[Forager] Sync cycle error: {err}");
+                    state.forager.finish_cycle(None, Some(err));
+                }
+            }
+
+            state.forager.set_next_run(SYNC_INTERVAL);
             tokio::select! {
                 _ = shutdown.changed() => break,
+                _ = state.forager.trigger.notified() => {}
                 _ = tokio::time::sleep(SYNC_INTERVAL) => {}
             }
         }
@@ -334,7 +529,8 @@ async fn resolve_uploader_id(state: &AppState) -> Result<Uuid, String> {
 async fn run_sync_cycle(
     state: &AppState,
     shutdown: &mut watch::Receiver<bool>,
-) -> Result<(), String> {
+    stop_rx: &mut watch::Receiver<bool>,
+) -> Result<ForagerCycleSummary, String> {
     let Some(db) = &state.db else {
         return Err("Database unavailable".to_string());
     };
@@ -351,6 +547,7 @@ async fn run_sync_cycle(
     let mongo_db = client.database(&db_name);
 
     // 1. Reconcile PostgreSQL videos -> dedicated MongoDB sync tracking collection.
+    state.forager.set_phase("reconciling");
     let pg_rows: Vec<(Uuid, String, String, String)> =
         sqlx::query_as("SELECT id, title, file_id, source FROM videos ORDER BY created_at ASC")
             .fetch_all(db)
@@ -367,7 +564,21 @@ async fn run_sync_cycle(
         existing_titles.len()
     );
 
+    let mut summary = ForagerCycleSummary {
+        platform_unique: existing_titles.len(),
+        reconciled_inserted,
+        reconciled_updated,
+        reconciled_deleted,
+        ..Default::default()
+    };
+
+    if *shutdown.borrow() || *stop_rx.borrow() {
+        info!("[Forager] Cycle stopped before scanning source collection.");
+        return Ok(summary);
+    }
+
     // 2. Read scraper source collection (strictly read-only, project only title & download_link).
+    state.forager.set_phase("scanning");
     let links_col = mongo_db.collection::<ScrapedLink>(&state.config.mongo_collection);
     let mut cursor = links_col
         .find(doc! {})
@@ -382,25 +593,26 @@ async fn run_sync_cycle(
 
     let total_scraped = scraped.len();
     let pending = select_unsynced_links(scraped, &existing_titles);
+    let total_pending = pending.len();
+    summary.scanned_links = total_scraped;
+    summary.pending_titles = total_pending;
 
     info!(
-        "[Forager] Scanned {total_scraped} scraped link(s) (read-only); {} new unique title(s) to upload.",
-        pending.len()
+        "[Forager] Scanned {total_scraped} scraped link(s) (read-only); {total_pending} new unique title(s) to upload."
     );
 
     if pending.is_empty() {
-        return Ok(());
+        return Ok(summary);
     }
 
-    let mut uploaded = 0usize;
-    let mut skipped = 0usize;
-    let mut failed = 0usize;
-
     // 3. Upload strictly one video at a time.
-    for item in pending {
-        if *shutdown.borrow() {
+    for (idx, item) in pending.into_iter().enumerate() {
+        if *shutdown.borrow() || *stop_rx.borrow() {
+            info!("[Forager] Cycle stopped by admin/shutdown.");
             break;
         }
+        state.forager.set_phase("uploading");
+        state.forager.set_progress(idx + 1, total_pending, None);
 
         // Re-check Postgres right before uploading in case the title was added mid-cycle.
         let norm = normalize_title(&item.title);
@@ -413,12 +625,12 @@ async fn run_sync_cycle(
         .unwrap_or(None);
         if let Some((vid, fid, src)) = existing_pg {
             upsert_synced_title(&sync_col, &norm, &vid.to_string(), &fid, &src).await;
-            skipped += 1;
+            summary.skipped += 1;
             continue;
         }
 
         if validate_public_video_url(&item.download_link).await.is_err() {
-            skipped += 1;
+            summary.skipped += 1;
             continue;
         }
 
@@ -437,18 +649,24 @@ async fn run_sync_cycle(
                         paused_for_rate_limit = true;
                         break None;
                     }
+                    state.forager.set_phase("rate_limited");
                     warn!(
                         "[Forager] Streamtape rate limit hit; backing off {}s before retry ({rate_limit_retries}/{RATE_LIMIT_MAX_RETRIES}).",
                         rate_limit_backoff.as_secs()
                     );
                     tokio::select! {
-                        _ = shutdown.changed() => return Ok(()),
+                        _ = shutdown.changed() => return Ok(summary),
+                        _ = stop_rx.changed() => {
+                            info!("[Forager] Cycle stopped by admin during rate-limit backoff.");
+                            return Ok(summary);
+                        }
                         _ = tokio::time::sleep(rate_limit_backoff) => {}
                     }
                     rate_limit_backoff = (rate_limit_backoff * 2).min(Duration::from_secs(300));
+                    state.forager.set_phase("uploading");
                 }
                 Err(err) => {
-                    failed += 1;
+                    summary.failed += 1;
                     warn!("[Forager] Remote upload trigger failed: {err}");
                     break None;
                 }
@@ -461,17 +679,24 @@ async fn run_sync_cycle(
             continue;
         };
 
+        state
+            .forager
+            .set_progress(idx + 1, total_pending, Some(remote_id.clone()));
         info!(
             "[Forager] Remote upload started: remote_id={remote_id}. Polling until finished or failed..."
         );
         let link_id = tokio::select! {
             _ = shutdown.changed() => break,
+            _ = stop_rx.changed() => {
+                info!("[Forager] Cycle stopped by admin while polling remote upload.");
+                break;
+            }
             res = poll_remote_upload(&remote_id, None) => res,
         };
         let link_id = match link_id {
             Ok(id) => id,
             Err(err) => {
-                failed += 1;
+                summary.failed += 1;
                 warn!("[Forager] Remote upload failed: {err}");
                 continue;
             }
@@ -496,7 +721,7 @@ async fn run_sync_cycle(
 
         match saved {
             Ok((vid, created_at)) => {
-                uploaded += 1;
+                summary.uploaded += 1;
                 let vid_str = vid.to_string();
                 upsert_synced_title(&sync_col, &norm, &vid_str, &link_id, "crawler").await;
                 invalidate_feed_cache(&state.cache).await;
@@ -544,20 +769,28 @@ async fn run_sync_cycle(
                 }
             }
             Err(err) => {
-                failed += 1;
+                summary.failed += 1;
                 warn!("[Forager] Failed to save synced video record: {err}");
             }
         }
 
         // Gentle pacing pause between uploads to avoid tripping Streamtape rate limits.
+        state.forager.set_phase("cooling_down");
         tokio::select! {
             _ = shutdown.changed() => break,
+            _ = stop_rx.changed() => {
+                info!("[Forager] Cycle stopped by admin during cooldown.");
+                break;
+            }
             _ = tokio::time::sleep(INTER_UPLOAD_COOLDOWN) => {}
         }
     }
 
-    info!("[Forager] Cycle finished: uploaded={uploaded}, skipped={skipped}, failed={failed}");
-    Ok(())
+    info!(
+        "[Forager] Cycle finished: uploaded={}, skipped={}, failed={}",
+        summary.uploaded, summary.skipped, summary.failed
+    );
+    Ok(summary)
 }
 
 #[cfg(test)]
@@ -690,5 +923,47 @@ mod tests {
         assert_eq!(pending[0].title, "Unique Video");
         assert_eq!(pending[0].download_link, "https://example.com/a.mp4");
         assert_eq!(pending[1].title, "Second Unique");
+    }
+
+    #[test]
+    fn handle_transitions_respect_enabled_running_and_pause() {
+        let disabled = ForagerHandle::disabled();
+        assert!(disabled.trigger_now().is_err());
+        assert!(!disabled.request_stop());
+        assert_eq!(disabled.snapshot(true).phase, "disabled");
+
+        let handle = ForagerHandle {
+            trigger: Notify::new(),
+            stop_tx: watch::channel(false).0,
+            status: Mutex::new(ForagerStatus {
+                enabled: true,
+                running: false,
+                paused: false,
+                phase: "idle".to_string(),
+                source_collection: "links".to_string(),
+                tracking_collection: "synced_titles".to_string(),
+                interval_minutes: 15,
+                last_started_at: None,
+                last_finished_at: None,
+                next_run_at: None,
+                last_error: None,
+                progress: None,
+                last_cycle: None,
+            }),
+        };
+        assert_eq!(handle.snapshot(false).phase, "idle");
+        assert_eq!(handle.snapshot(true).phase, "paused");
+        assert!(handle.trigger_now().is_ok());
+
+        let stop_rx = handle.begin_cycle();
+        assert!(handle.trigger_now().is_err());
+        assert_eq!(handle.snapshot(false).phase, "reconciling");
+        assert!(handle.request_stop());
+        assert!(*stop_rx.borrow());
+        assert_eq!(handle.snapshot(false).phase, "stopping");
+
+        handle.finish_cycle(None, None);
+        assert!(!handle.snapshot(false).running);
+        assert_eq!(handle.snapshot(false).phase, "idle");
     }
 }

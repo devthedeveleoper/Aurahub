@@ -9,6 +9,7 @@ use tokio::sync::broadcast;
 use uuid::Uuid;
 
 use crate::courier::Courier;
+use crate::forager::ForagerHandle;
 use crate::lantern::Lantern;
 use crate::pantry::Config;
 use crate::velvet_rope::VelvetRope;
@@ -21,6 +22,7 @@ pub struct AppState {
     pub cache: Option<ConnectionManager>,
     pub opensearch: Option<Lantern>,
     pub courier: Option<Courier>,
+    pub forager: Arc<ForagerHandle>,
     pub config: Arc<Config>,
     pub limiter: VelvetRope,
     pub whispers: WhisperHub,
@@ -34,11 +36,13 @@ impl AppState {
         courier: Option<Courier>,
         config: Config,
     ) -> Self {
+        let forager = Arc::new(ForagerHandle::new(&config));
         Self {
             db: Some(db),
             cache: Some(cache),
             opensearch,
             courier,
+            forager,
             config: Arc::new(config),
             limiter: VelvetRope::new(),
             whispers: Arc::new(Mutex::new(HashMap::new())),

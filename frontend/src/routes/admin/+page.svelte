@@ -26,6 +26,8 @@
 		Layers,
 		Loader2,
 		Play,
+		Pause,
+		Square,
 		Check,
 		ArrowRight,
 		Zap,
@@ -314,6 +316,83 @@
 			showToast(err.message || 'Failed to flush cache', 'error');
 		} finally {
 			isFlushingCache = false;
+		}
+	}
+
+	// === Forager Sync Controls ===
+	interface ForagerStatus {
+		enabled: boolean;
+		running: boolean;
+		paused: boolean;
+		phase: string;
+		sourceCollection: string;
+		trackingCollection: string;
+		intervalMinutes: number;
+		lastStartedAt?: string | null;
+		lastFinishedAt?: string | null;
+		nextRunAt?: string | null;
+		lastError?: string | null;
+		progress?: { processed: number; total: number; remoteId?: string | null } | null;
+		lastCycle?: {
+			platformUnique: number;
+			reconciledInserted: number;
+			reconciledUpdated: number;
+			reconciledDeleted: number;
+			scannedLinks: number;
+			pendingTitles: number;
+			uploaded: number;
+			skipped: number;
+			failed: number;
+		} | null;
+	}
+
+	const foragerQuery = createQuery<ForagerStatus>(
+		() => ({
+			queryKey: ['admin', 'forager'],
+			queryFn: async () => await fetchApi('/admin/forager'),
+			enabled: !!userState.user?.isAdmin && activeTab === 'operations',
+			refetchInterval: 5000
+		}),
+		() => queryClient
+	);
+
+	let isForagerAction = $state(false);
+	async function foragerAction(
+		action: 'run' | 'stop' | 'pause',
+		body?: Record<string, unknown>
+	) {
+		isForagerAction = true;
+		try {
+			const res = await fetchApi(`/admin/forager/${action}`, {
+				method: 'POST',
+				...(body ? { body: JSON.stringify(body) } : {})
+			});
+			showToast(res?.message || 'Forager updated.');
+			await queryClient.invalidateQueries({ queryKey: ['admin', 'forager'] });
+			await queryClient.refetchQueries({ queryKey: ['admin', 'forager'] });
+		} catch (err: any) {
+			showToast(err.message || `Failed to ${action} Forager`, 'error');
+		} finally {
+			isForagerAction = false;
+		}
+	}
+
+	function foragerPhaseBadge(phase: string | undefined): string {
+		switch (phase) {
+			case 'uploading':
+			case 'reconciling':
+			case 'scanning':
+				return 'bg-emerald-500/15 text-emerald-400';
+			case 'rate_limited':
+			case 'cooling_down':
+			case 'stopping':
+				return 'bg-amber-500/15 text-amber-400';
+			case 'paused':
+				return 'bg-orange-500/15 text-orange-400';
+			case 'disabled':
+				return 'bg-zinc-500/15 text-zinc-400';
+			default:
+				return 'bg-blue-500/15 text-blue-400';
 		}
 	}
 
@@ -1382,6 +1461,140 @@
 					</div>
 				</div>
 			</div>
+
+			<!-- Forager MongoDB Sync Worker -->
+			{#if true}
+				{@const fg = foragerQuery.data}
+				<div class="mt-6 rounded-3xl border border-border/80 bg-card p-6 shadow-sm space-y-5">
+					<div class="flex flex-wrap items-start justify-between gap-4">
+						<div class="flex items-center gap-3">
+							<div class="rounded-2xl bg-emerald-500/15 p-2.5 text-emerald-500">
+								<Database class="h-6 w-6" />
+							</div>
+							<div>
+								<div class="flex items-center gap-2">
+									<h2 class="text-base font-bold text-foreground">Forager — MongoDB Sync Worker</h2>
+									<span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide {foragerPhaseBadge(fg?.phase)}">
+										{#if fg?.running}
+											<Loader2 class="h-3 w-3 animate-spin" />
+										{/if}
+										{fg?.phase || 'loading'}
+									</span>
+								</div>
+								<p class="text-xs text-muted-foreground">
+									{#if fg}
+										Reads <code>{fg.sourceCollection}</code> (read-only), reconciles <code>{fg.trackingCollection}</code> every {fg.intervalMinutes}m, uploads sequentially.
+									{:else}
+										Loading Forager worker status...
+									{/if}
+								</p>
+							</div>
+						</div>
+
+						<div class="flex flex-wrap items-center gap-2">
+							<Button
+								size="sm"
+								onclick={() => foragerAction('run')}
+								disabled={isForagerAction || !fg?.enabled || fg?.running || fg?.paused}
+								class="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
+							>
+								<Play class="mr-1.5 h-3.5 w-3.5" />
+								Run Now
+							</Button>
+							<Button
+								size="sm"
+								variant="outline"
+								onclick={() => foragerAction('stop')}
+								disabled={isForagerAction || !fg?.running}
+								class="rounded-xl text-xs font-semibold"
+							>
+								<Square class="mr-1.5 h-3.5 w-3.5" />
+								Stop Cycle
+							</Button>
+							<Button
+								size="sm"
+								variant="outline"
+								onclick={() => foragerAction('pause', { paused: !fg?.paused })}
+								disabled={isForagerAction || !fg?.enabled}
+								class="rounded-xl text-xs font-semibold"
+							>
+								{#if fg?.paused}
+									<Play class="mr-1.5 h-3.5 w-3.5 text-emerald-500" />
+									Resume
+								{:else}
+									<Pause class="mr-1.5 h-3.5 w-3.5 text-amber-500" />
+									Pause
+								{/if}
+							</Button>
+						</div>
+					</div>
+
+					{#if fg && !fg.enabled}
+						<div class="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-300">
+							MONGO_URI is not configured on the backend. Set it and restart to enable Forager.
+						</div>
+					{/if}
+
+					{#if fg?.progress}
+						<div class="rounded-2xl border border-border/60 bg-muted/20 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+							<span class="font-semibold text-foreground">
+								Uploading {fg.progress.processed} / {fg.progress.total}
+							</span>
+							{#if fg.progress.remoteId}
+								<span class="font-mono text-[11px] text-muted-foreground">
+									remote_id: {fg.progress.remoteId}
+								</span>
+							{/if}
+						</div>
+					{/if}
+
+					{#if fg?.lastError}
+						<div class="rounded-2xl border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">
+							Last error: {fg.lastError}
+						</div>
+					{/if}
+
+					<div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+						<div class="rounded-2xl border border-border/60 bg-muted/20 p-3">
+							<p class="text-[11px] text-muted-foreground">Last Run</p>
+							<p class="mt-0.5 text-xs font-bold text-foreground">
+								{fg?.lastFinishedAt ? formatDateTime(fg.lastFinishedAt) : fg?.lastStartedAt ? formatDateTime(fg.lastStartedAt) : 'Never'}
+							</p>
+						</div>
+						<div class="rounded-2xl border border-border/60 bg-muted/20 p-3">
+							<p class="text-[11px] text-muted-foreground">Next Run</p>
+							<p class="mt-0.5 text-xs font-bold text-foreground">
+								{fg?.nextRunAt ? formatDateTime(fg.nextRunAt) : fg?.running ? 'Running now' : '—'}
+							</p>
+						</div>
+						<div class="rounded-2xl border border-border/60 bg-muted/20 p-3">
+							<p class="text-[11px] text-muted-foreground">Platform Unique</p>
+							<p class="mt-0.5 text-sm font-bold text-foreground">{formatNumber(fg?.lastCycle?.platformUnique)}</p>
+						</div>
+						<div class="rounded-2xl border border-border/60 bg-muted/20 p-3">
+							<p class="text-[11px] text-muted-foreground">Scanned / Pending</p>
+							<p class="mt-0.5 text-sm font-bold text-foreground">
+								{formatNumber(fg?.lastCycle?.scannedLinks)} / {formatNumber(fg?.lastCycle?.pendingTitles)}
+							</p>
+						</div>
+						<div class="rounded-2xl border border-border/60 bg-muted/20 p-3">
+							<p class="text-[11px] text-muted-foreground">Uploaded / Skipped</p>
+							<p class="mt-0.5 text-sm font-bold text-emerald-400">
+								{formatNumber(fg?.lastCycle?.uploaded)} <span class="text-muted-foreground">/ {formatNumber(fg?.lastCycle?.skipped)}</span>
+							</p>
+						</div>
+						<div class="rounded-2xl border border-border/60 bg-muted/20 p-3">
+							<p class="text-[11px] text-muted-foreground">Failed / Reconciled</p>
+							<p class="mt-0.5 text-sm font-bold {fg?.lastCycle?.failed ? 'text-destructive' : 'text-foreground'}">
+								{formatNumber(fg?.lastCycle?.failed)}
+								<span class="text-[11px] font-normal text-muted-foreground">
+									(+{fg?.lastCycle?.reconciledInserted ?? 0}/-{fg?.lastCycle?.reconciledDeleted ?? 0})
+								</span>
+							</p>
+						</div>
+					</div>
+				</div>
+			{/if}
 
 			<!-- Danger Zone: Wipe All Data -->
 			<div class="mt-6 rounded-3xl border border-destructive/40 bg-destructive/5 p-6 shadow-xl">

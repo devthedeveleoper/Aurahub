@@ -18,7 +18,9 @@ use crate::heart::AppState;
 use crate::lantern::VideoDocument;
 use crate::owls::run_auto_refresh_cycle;
 use crate::stream_buddy::delete_streamtape_file;
-use crate::switches::{ALL_KILL_SWITCHES, is_kill_switch_active, set_kill_switch};
+use crate::switches::{
+    ALL_KILL_SWITCHES, SWITCH_FORAGER_PAUSED, is_kill_switch_active, set_kill_switch,
+};
 use crate::vault::{invalidate_feed_cache, page_limit};
 
 #[derive(Debug, FromRow)]
@@ -965,4 +967,93 @@ pub async fn wipe_all_data(
         })),
     )
         .into_response()
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ForagerPauseRequest {
+    pub paused: bool,
+}
+
+/// `GET /api/admin/forager` — live status, progress, and last cycle counts (no titles/URLs/IDs).
+pub async fn forager_status(State(state): State<AppState>, auth: AuthUser) -> Response {
+    if let Err(resp) = require_admin(&state, &auth).await {
+        return resp;
+    }
+    let paused = is_kill_switch_active(&state, SWITCH_FORAGER_PAUSED).await;
+    Json(state.forager.snapshot(paused)).into_response()
+}
+
+/// `POST /api/admin/forager/run` — triggers an immediate Forager sync cycle.
+pub async fn forager_run(State(state): State<AppState>, auth: AuthUser) -> Response {
+    if let Err(resp) = require_admin(&state, &auth).await {
+        return resp;
+    }
+    if is_kill_switch_active(&state, SWITCH_FORAGER_PAUSED).await {
+        return json_msg(
+            StatusCode::CONFLICT,
+            "Forager is paused. Resume it before triggering a sync cycle.",
+        );
+    }
+    match state.forager.trigger_now() {
+        Ok(()) => (
+            StatusCode::ACCEPTED,
+            Json(json!({
+                "message": "Forager sync cycle triggered.",
+                "status": state.forager.snapshot(false),
+            })),
+        )
+            .into_response(),
+        Err(msg) => json_msg(StatusCode::CONFLICT, msg),
+    }
+}
+
+/// `POST /api/admin/forager/stop` — requests graceful stop of the active Forager cycle.
+pub async fn forager_stop(State(state): State<AppState>, auth: AuthUser) -> Response {
+    if let Err(resp) = require_admin(&state, &auth).await {
+        return resp;
+    }
+    let stopping = state.forager.request_stop();
+    let paused = is_kill_switch_active(&state, SWITCH_FORAGER_PAUSED).await;
+    Json(json!({
+        "message": if stopping {
+            "Stop requested for the active Forager cycle."
+        } else {
+            "No active Forager cycle is running."
+        },
+        "stopping": stopping,
+        "status": state.forager.snapshot(paused),
+    }))
+    .into_response()
+}
+
+/// `POST /api/admin/forager/pause` — pauses or resumes scheduled Forager cycles (persisted).
+pub async fn forager_pause(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    payload: Result<Json<ForagerPauseRequest>, JsonRejection>,
+) -> Response {
+    if let Err(resp) = require_admin(&state, &auth).await {
+        return resp;
+    }
+    let Ok(Json(req)) = payload else {
+        return json_msg(StatusCode::BAD_REQUEST, "Invalid request body");
+    };
+    if let Err(err) = set_kill_switch(&state, SWITCH_FORAGER_PAUSED, req.paused, auth.user_id).await {
+        return json_msg(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            &format!("Failed to update Forager pause state: {err}"),
+        );
+    }
+    if req.paused {
+        state.forager.request_stop();
+    }
+    Json(json!({
+        "message": if req.paused {
+            "Forager paused."
+        } else {
+            "Forager resumed."
+        },
+        "status": state.forager.snapshot(req.paused),
+    }))
+    .into_response()
 }

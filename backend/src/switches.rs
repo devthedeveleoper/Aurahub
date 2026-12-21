@@ -18,6 +18,7 @@ pub const SWITCH_FREEZE_UPLOADS: &str = "freeze_uploads";
 pub const SWITCH_FREEZE_REGISTRATION: &str = "freeze_registration";
 pub const SWITCH_FREEZE_COMMENTS: &str = "freeze_comments";
 pub const SWITCH_FREEZE_STREAMING: &str = "freeze_streaming";
+pub const SWITCH_FORAGER_PAUSED: &str = "forager_paused";
 
 pub const ALL_KILL_SWITCHES: [&str; 5] = [
     SWITCH_MAINTENANCE_MODE,
