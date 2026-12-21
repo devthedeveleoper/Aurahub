@@ -12,25 +12,52 @@
 
 	let selectedVideos: Set<string> = $state(new Set());
 	let currentPage = $state(1);
+	let pageSize = $state(10);
 	let editingVideo: any = $state(null);
 	let editModalOpen = $state(false);
 
 	const dashboardQuery = createQuery(
 		() => ({
-			queryKey: ['dashboard', currentPage],
+			queryKey: ['dashboard', currentPage, pageSize],
 			queryFn: async () => {
 				if (!userState.user && userState.isLoaded) {
 					window.location.href = '/login';
-					return { videos: [], hasMore: false };
+					return { videos: [], total: 0, totalPages: 1, hasMore: false };
 				}
-				const dashRes = await fetchApi(`/creator/dashboard?limit=10&page=${currentPage}`).catch(
-					() => ({ videos: [], hasMore: false })
-				);
-				return { videos: dashRes?.videos || [], hasMore: dashRes?.hasMore || false };
+				const dashRes = await fetchApi(
+					`/creator/dashboard?limit=${pageSize}&page=${currentPage}`
+				).catch(() => ({ videos: [], total: 0, totalPages: 1, hasMore: false }));
+				return {
+					videos: dashRes?.videos || [],
+					total: dashRes?.total ?? (dashRes?.videos?.length || 0),
+					totalPages: dashRes?.totalPages || 1,
+					hasMore: dashRes?.hasMore || false
+				};
 			}
 		}),
 		() => queryClient
 	);
+
+	let totalPages = $derived(dashboardQuery.data?.totalPages || 1);
+	let totalVideos = $derived(dashboardQuery.data?.total ?? 0);
+
+	$effect(() => {
+		if (dashboardQuery.data && currentPage > (dashboardQuery.data.totalPages || 1)) {
+			currentPage = dashboardQuery.data.totalPages || 1;
+		}
+	});
+
+	function getPageNumbers(page: number, total: number): (number | '...')[] {
+		if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+		const pages: (number | '...')[] = [1];
+		if (page > 3) pages.push('...');
+		const start = Math.max(2, page - 1);
+		const end = Math.min(total - 1, page + 1);
+		for (let i = start; i <= end; i++) pages.push(i);
+		if (page < total - 2) pages.push('...');
+		pages.push(total);
+		return pages;
+	}
 
 	const bulkDeleteMutation = createMutation(
 		() => ({
@@ -100,10 +127,18 @@
 	}
 
 	function changePage(newPage: number) {
-		if (newPage < 1 || (!dashboardQuery.data?.hasMore && newPage > currentPage)) return;
+		if (newPage < 1 || newPage > totalPages || newPage === currentPage) return;
 		currentPage = newPage;
 		selectedVideos = new Set(); // Clear selection on page change
 		window.scrollTo({ top: 0, behavior: 'smooth' });
+	}
+
+	function changePageSize(e: Event) {
+		const next = Number((e.target as HTMLSelectElement).value);
+		if (!next || next === pageSize) return;
+		pageSize = next;
+		currentPage = 1;
+		selectedVideos = new Set();
 	}
 
 	function openEditModal(video: any) {
@@ -357,26 +392,63 @@
 				</div>
 
 				<!-- Pagination Controls -->
-				<div class="mt-8 flex items-center justify-between border-t border-slate-border/60 pt-6 pb-4">
-					<Button
-						variant="outline"
-						onclick={() => changePage(currentPage - 1)}
-						disabled={currentPage === 1 || dashboardQuery.isFetching}
-						class="rounded-full border-slate-border text-soft-ivory px-6 hover:bg-slate-elevated disabled:opacity-40"
-					>
-						Previous
-					</Button>
-					<span class="text-xs font-semibold text-muted-silver">
-						Page {currentPage}
-					</span>
-					<Button
-						variant="default"
-						onclick={() => changePage(currentPage + 1)}
-						disabled={!dashboardQuery.data.hasMore || dashboardQuery.isFetching}
-						class="rounded-full bg-aura-lavender text-midnight-ink font-semibold px-6 hover:bg-aura-lavender/90 disabled:opacity-40"
-					>
-						Next
-					</Button>
+				<div class="mt-6 flex flex-col gap-3 border-t border-slate-border/60 pt-5 pb-4 sm:flex-row sm:items-center sm:justify-between">
+					<div class="flex items-center gap-3 text-xs font-semibold text-muted-silver">
+						<span>
+							Showing page {currentPage} of {totalPages} ({totalVideos} total)
+						</span>
+						<select
+							value={pageSize}
+							onchange={changePageSize}
+							aria-label="Videos per page"
+							class="rounded-lg border border-slate-border bg-midnight-ink px-2 py-1 text-xs text-soft-ivory"
+						>
+							<option value={10}>10 / page</option>
+							<option value={20}>20 / page</option>
+							<option value={50}>50 / page</option>
+							<option value={100}>100 / page</option>
+						</select>
+					</div>
+
+					<div class="flex flex-wrap items-center gap-1.5">
+						<Button
+							variant="outline"
+							size="sm"
+							onclick={() => changePage(currentPage - 1)}
+							disabled={currentPage <= 1 || dashboardQuery.isFetching}
+							class="rounded-full border-slate-border text-soft-ivory px-4 hover:bg-slate-elevated disabled:opacity-40"
+						>
+							Previous
+						</Button>
+
+						{#each getPageNumbers(currentPage, totalPages) as p}
+							{#if p === '...'}
+								<span class="px-1.5 text-xs text-muted-silver">…</span>
+							{:else}
+								<Button
+									variant={p === currentPage ? 'default' : 'outline'}
+									size="sm"
+									onclick={() => changePage(p)}
+									disabled={dashboardQuery.isFetching}
+									class="min-w-8 rounded-full px-2.5 text-xs font-semibold {p === currentPage
+										? 'bg-aura-lavender text-midnight-ink hover:bg-aura-lavender/90'
+										: 'border-slate-border text-soft-ivory hover:bg-slate-elevated'}"
+								>
+									{p}
+								</Button>
+							{/if}
+						{/each}
+
+						<Button
+							variant="default"
+							size="sm"
+							onclick={() => changePage(currentPage + 1)}
+							disabled={currentPage >= totalPages || dashboardQuery.isFetching}
+							class="rounded-full bg-aura-lavender text-midnight-ink font-semibold px-4 hover:bg-aura-lavender/90 disabled:opacity-40"
+						>
+							Next
+						</Button>
+					</div>
 				</div>
 			</div>
 		{/if}

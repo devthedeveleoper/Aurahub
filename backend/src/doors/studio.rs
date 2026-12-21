@@ -101,6 +101,12 @@ pub async fn dashboard(
     let (page, limit) = page_limit(q.page, q.limit, 20, 100);
     let offset = (page - 1) * limit;
 
+    let total: i64 = sqlx::query_scalar("SELECT COUNT(*)::bigint FROM videos WHERE uploader_id = $1")
+        .bind(auth.user_id)
+        .fetch_one(db)
+        .await
+        .unwrap_or(0);
+
     let rows = sqlx::query_as::<_, CreatorVideoRow>(
         "SELECT id, file_id, title, thumbnail_url, description, category, tags, is_adult, views, is_short,
                 visibility::text AS visibility, created_at
@@ -118,7 +124,12 @@ pub async fn dashboard(
     let Ok(list) = rows else {
         return json_msg(StatusCode::INTERNAL_SERVER_ERROR, "Failed to fetch videos");
     };
-    let has_more = list.len() as i64 == limit;
+    let total_pages = if total == 0 {
+        1
+    } else {
+        (total + limit - 1) / limit
+    };
+    let has_more = offset + (list.len() as i64) < total;
     let videos: Vec<Value> = list
         .into_iter()
         .map(|v| {
@@ -139,7 +150,15 @@ pub async fn dashboard(
         })
         .collect();
 
-    Json(json!({ "videos": videos, "page": page, "hasMore": has_more })).into_response()
+    Json(json!({
+        "videos": videos,
+        "page": page,
+        "limit": limit,
+        "total": total,
+        "totalPages": total_pages,
+        "hasMore": has_more,
+    }))
+    .into_response()
 }
 
 /// `GET /api/creator/analytics`
