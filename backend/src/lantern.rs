@@ -108,9 +108,11 @@ pub struct VideoDocument {
 #[derive(Clone, Debug)]
 pub struct AutocompleteSuggestion {
     pub id: String,
+    pub file_id: String,
     pub title: String,
     pub thumbnail_url: String,
     pub category: String,
+    pub uploader_username: String,
 }
 
 #[derive(Clone, Debug)]
@@ -411,9 +413,11 @@ impl Lantern {
                 let doc = serde_json::from_value::<VideoDocument>(h["_source"].clone()).ok()?;
                 Some(AutocompleteSuggestion {
                     id: doc.id,
+                    file_id: doc.file_id,
                     title: doc.title,
                     thumbnail_url: doc.thumbnail_url,
                     category: doc.category,
+                    uploader_username: doc.uploader_username,
                 })
             })
             .collect();

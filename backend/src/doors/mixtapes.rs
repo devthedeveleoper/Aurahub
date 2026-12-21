@@ -28,10 +28,16 @@ struct PlaylistRow {
 #[derive(Debug, FromRow)]
 struct MiniVideoRow {
     id: Uuid,
+    file_id: String,
     title: String,
     thumbnail_url: Option<String>,
+    category: Option<String>,
     views: Option<i32>,
     is_short: Option<bool>,
+    created_at: Option<DateTime<Utc>>,
+    uploader_id: Uuid,
+    uploader_username: Option<String>,
+    uploader_avatar: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -177,10 +183,27 @@ pub async fn get_playlist(
         }
     }
 
+    let owner_info = sqlx::query_as::<_, (String, Option<String>)>(
+        "SELECT username, avatar FROM users WHERE id = $1",
+    )
+    .bind(playlist.owner_id)
+    .fetch_optional(db)
+    .await
+    .ok()
+    .flatten()
+    .unwrap_or_else(|| ("Unknown".to_string(), None));
+    let owner_obj = json!({
+        "id": playlist.owner_id.to_string(),
+        "username": owner_info.0,
+        "avatar": owner_info.1.unwrap_or_default(),
+    });
+
     let videos = match sqlx::query_as::<_, MiniVideoRow>(
-        "SELECT v.id, v.title, v.thumbnail_url, v.views, v.is_short
+        "SELECT v.id, v.file_id, v.title, v.thumbnail_url, v.category, v.views, v.is_short, v.created_at,
+                v.uploader_id, u.username AS uploader_username, u.avatar AS uploader_avatar
          FROM videos v
          JOIN playlist_videos pv ON pv.video_id = v.id
+         LEFT JOIN users u ON u.id = v.uploader_id
          WHERE pv.playlist_id = $1 AND v.visibility IN ('public', 'unlisted')
          ORDER BY pv.added_at ASC",
     )
@@ -200,12 +223,24 @@ pub async fn get_playlist(
     let v_res: Vec<_> = videos
         .into_iter()
         .map(|v| {
+            let uname = v.uploader_username.as_deref().unwrap_or("Unknown");
+            let avatar = v.uploader_avatar.as_deref().unwrap_or_default();
             json!({
                 "id": v.id.to_string(),
+                "fileId": v.file_id,
                 "title": v.title,
                 "thumbnailUrl": v.thumbnail_url.unwrap_or_default(),
+                "category": v.category.unwrap_or_default(),
                 "views": v.views.unwrap_or(0),
                 "isShort": v.is_short.unwrap_or(false),
+                "createdAt": v.created_at,
+                "uploader_username": uname,
+                "uploader_avatar": avatar,
+                "uploader": {
+                    "id": v.uploader_id.to_string(),
+                    "username": uname,
+                    "avatar": avatar,
+                },
             })
         })
         .collect();
@@ -217,6 +252,8 @@ pub async fn get_playlist(
             "description": playlist.description.unwrap_or_default(),
             "isPublic": playlist.is_public.unwrap_or(true),
             "ownerId": playlist.owner_id.to_string(),
+            "owner": owner_obj.clone(),
+            "user": owner_obj,
         },
         "videos": v_res,
     }))

@@ -33,10 +33,18 @@ struct UserRow {
 #[derive(Debug, FromRow)]
 struct MiniVideoRow {
     id: Uuid,
+    file_id: String,
     title: String,
+    description: Option<String>,
     thumbnail_url: Option<String>,
+    category: Option<String>,
     views: Option<i32>,
     is_short: Option<bool>,
+    created_at: Option<DateTime<Utc>>,
+    activity_at: Option<DateTime<Utc>>,
+    uploader_id: Uuid,
+    uploader_username: Option<String>,
+    uploader_avatar: Option<String>,
 }
 
 #[derive(Debug, FromRow)]
@@ -510,9 +518,12 @@ pub async fn get_watch_history(
     let offset = (page - 1) * limit;
 
     let rows = sqlx::query_as::<_, MiniVideoRow>(
-        "SELECT v.id, v.title, v.thumbnail_url, v.views, v.is_short
+        "SELECT v.id, v.file_id, v.title, v.description, v.thumbnail_url, v.category,
+                v.views, v.is_short, v.created_at, wh.updated_at AS activity_at,
+                v.uploader_id, u.username AS uploader_username, u.avatar AS uploader_avatar
          FROM watch_history wh
          JOIN videos v ON v.id = wh.video_id
+         LEFT JOIN users u ON u.id = v.uploader_id
          WHERE wh.user_id = $1
          ORDER BY wh.updated_at DESC
          LIMIT $2 OFFSET $3",
@@ -528,12 +539,26 @@ pub async fn get_watch_history(
             let videos: Vec<_> = list
                 .into_iter()
                 .map(|v| {
+                    let uname = v.uploader_username.as_deref().unwrap_or("Unknown");
+                    let avatar = v.uploader_avatar.as_deref().unwrap_or_default();
                     json!({
                         "id": v.id.to_string(),
+                        "fileId": v.file_id,
                         "title": v.title,
+                        "description": v.description.unwrap_or_default(),
                         "thumbnailUrl": v.thumbnail_url.unwrap_or_default(),
+                        "category": v.category.unwrap_or_default(),
                         "views": v.views.unwrap_or(0),
                         "isShort": v.is_short.unwrap_or(false),
+                        "createdAt": v.created_at,
+                        "watchedAt": v.activity_at,
+                        "uploader_username": uname,
+                        "uploader_avatar": avatar,
+                        "uploader": {
+                            "id": v.uploader_id.to_string(),
+                            "username": uname,
+                            "avatar": avatar,
+                        },
                     })
                 })
                 .collect();
@@ -597,9 +622,12 @@ pub async fn get_watch_later(
     let offset = (page - 1) * limit;
 
     let rows = sqlx::query_as::<_, MiniVideoRow>(
-        "SELECT v.id, v.title, v.thumbnail_url, v.views, v.is_short
+        "SELECT v.id, v.file_id, v.title, v.description, v.thumbnail_url, v.category,
+                v.views, v.is_short, v.created_at, wl.created_at AS activity_at,
+                v.uploader_id, u.username AS uploader_username, u.avatar AS uploader_avatar
          FROM watch_later wl
          JOIN videos v ON v.id = wl.video_id
+         LEFT JOIN users u ON u.id = v.uploader_id
          WHERE wl.user_id = $1
          ORDER BY wl.created_at DESC
          LIMIT $2 OFFSET $3",
@@ -615,12 +643,26 @@ pub async fn get_watch_later(
             let videos: Vec<_> = list
                 .into_iter()
                 .map(|v| {
+                    let uname = v.uploader_username.as_deref().unwrap_or("Unknown");
+                    let avatar = v.uploader_avatar.as_deref().unwrap_or_default();
                     json!({
                         "id": v.id.to_string(),
+                        "fileId": v.file_id,
                         "title": v.title,
+                        "description": v.description.unwrap_or_default(),
                         "thumbnailUrl": v.thumbnail_url.unwrap_or_default(),
+                        "category": v.category.unwrap_or_default(),
                         "views": v.views.unwrap_or(0),
                         "isShort": v.is_short.unwrap_or(false),
+                        "createdAt": v.created_at,
+                        "savedAt": v.activity_at,
+                        "uploader_username": uname,
+                        "uploader_avatar": avatar,
+                        "uploader": {
+                            "id": v.uploader_id.to_string(),
+                            "username": uname,
+                            "avatar": avatar,
+                        },
                     })
                 })
                 .collect();

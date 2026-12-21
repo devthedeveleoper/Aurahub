@@ -36,6 +36,9 @@ struct VideoRow {
     category: Option<String>,
     tags: Option<Vec<String>>,
     visibility: Option<String>,
+    uploader_id: Uuid,
+    uploader_username: Option<String>,
+    uploader_avatar: Option<String>,
     is_short: Option<bool>,
     is_adult: Option<bool>,
     views: Option<i32>,
@@ -114,6 +117,8 @@ fn cached_json_response(body: String, hit: bool) -> Response {
 }
 
 fn video_summary_json(v: &VideoRow) -> Value {
+    let uname = v.uploader_username.as_deref().unwrap_or("Unknown");
+    let avatar = v.uploader_avatar.as_deref().unwrap_or_default();
     json!({
         "id": v.id.to_string(),
         "fileId": v.file_id,
@@ -126,6 +131,14 @@ fn video_summary_json(v: &VideoRow) -> Value {
         "visibility": v.visibility.as_deref().unwrap_or("public"),
         "category": v.category.as_deref().unwrap_or_default(),
         "createdAt": v.created_at,
+        "uploaderId": v.uploader_id.to_string(),
+        "uploader_username": uname,
+        "uploader_avatar": avatar,
+        "uploader": {
+            "id": v.uploader_id.to_string(),
+            "username": uname,
+            "avatar": avatar,
+        },
     })
 }
 
@@ -183,24 +196,27 @@ pub async fn list_videos(
 
     let videos = if sort_type == "recommended" {
         sqlx::query_as::<_, VideoRow>(
-            "SELECT id, file_id, title, description, thumbnail_url, category, tags,
-                    visibility::text AS visibility, is_short, is_adult, views, created_at
+            "SELECT videos.id, videos.file_id, videos.title, videos.description, videos.thumbnail_url,
+                    videos.category, videos.tags, videos.visibility::text AS visibility,
+                    videos.uploader_id, u.username AS uploader_username, u.avatar AS uploader_avatar,
+                    videos.is_short, videos.is_adult, videos.views, videos.created_at
              FROM videos
-             WHERE visibility = 'public'
-               AND is_adult = $1
-               AND is_short = $2
-               AND ($3::text IS NULL OR category = $3)
+             LEFT JOIN users u ON u.id = videos.uploader_id
+             WHERE videos.visibility = 'public'
+               AND videos.is_adult = $1
+               AND videos.is_short = $2
+               AND ($3::text IS NULL OR videos.category = $3)
              ORDER BY (
-                (120.0 / POWER(GREATEST(0.1, EXTRACT(EPOCH FROM (NOW() - created_at)) / 3600.0) + 2.0, 1.2))
-                + (LEAST(35.0, LN(GREATEST(1, views)::double precision + 1.0) * 4.0))
-                + ((ABS(hashtext(id::text || $4)) % 100) * 0.70)
+                (120.0 / POWER(GREATEST(0.1, EXTRACT(EPOCH FROM (NOW() - videos.created_at)) / 3600.0) + 2.0, 1.2))
+                + (LEAST(35.0, LN(GREATEST(1, videos.views)::double precision + 1.0) * 4.0))
+                + ((ABS(hashtext(videos.id::text || $4)) % 100) * 0.70)
                 + (CASE WHEN $5::uuid IS NOT NULL AND EXISTS (
                     SELECT 1 FROM watch_history wh WHERE wh.video_id = videos.id AND wh.user_id = $5
                   ) THEN -60.0 ELSE 0.0 END)
                 + (CASE WHEN $5::uuid IS NOT NULL AND EXISTS (
                     SELECT 1 FROM subscriptions sub WHERE sub.subscribed_to_id = videos.uploader_id AND sub.subscriber_id = $5
                   ) THEN 20.0 ELSE 0.0 END)
-             ) DESC, created_at DESC
+             ) DESC, videos.created_at DESC
              LIMIT $6 OFFSET $7",
         )
         .bind(show_adult)
@@ -214,21 +230,24 @@ pub async fn list_videos(
         .await
     } else {
         let order = match sort_type {
-            "newest" => "created_at DESC",
-            "views" => "views DESC, created_at DESC",
-            "likes" => "(SELECT COUNT(*) FROM user_activities ua WHERE ua.video_id = videos.id AND ua.interaction_type = 'like') DESC, created_at DESC",
-            "comments" => "(SELECT COUNT(*) FROM comments c WHERE c.video_id = videos.id) DESC, created_at DESC",
+            "newest" => "videos.created_at DESC",
+            "views" => "videos.views DESC, videos.created_at DESC",
+            "likes" => "(SELECT COUNT(*) FROM user_activities ua WHERE ua.video_id = videos.id AND ua.interaction_type = 'like') DESC, videos.created_at DESC",
+            "comments" => "(SELECT COUNT(*) FROM comments c WHERE c.video_id = videos.id) DESC, videos.created_at DESC",
             "random" => "random()",
-            _ => "created_at DESC, views DESC",
+            _ => "videos.created_at DESC, videos.views DESC",
         };
         let sql = format!(
-            "SELECT id, file_id, title, description, thumbnail_url, category, tags,
-                    visibility::text AS visibility, is_short, is_adult, views, created_at
+            "SELECT videos.id, videos.file_id, videos.title, videos.description, videos.thumbnail_url,
+                    videos.category, videos.tags, videos.visibility::text AS visibility,
+                    videos.uploader_id, u.username AS uploader_username, u.avatar AS uploader_avatar,
+                    videos.is_short, videos.is_adult, videos.views, videos.created_at
              FROM videos
-             WHERE visibility = 'public'
-               AND is_adult = $1
-               AND is_short = $2
-               AND ($3::text IS NULL OR category = $3)
+             LEFT JOIN users u ON u.id = videos.uploader_id
+             WHERE videos.visibility = 'public'
+               AND videos.is_adult = $1
+               AND videos.is_short = $2
+               AND ($3::text IS NULL OR videos.category = $3)
              ORDER BY {order}
              LIMIT $4 OFFSET $5"
         );
@@ -327,6 +346,11 @@ pub async fn search_videos(
                     .videos
                     .into_iter()
                     .map(|v| {
+                        let uname = if v.uploader_username.is_empty() {
+                            "Unknown".to_string()
+                        } else {
+                            v.uploader_username
+                        };
                         json!({
                             "id": v.id,
                             "fileId": v.file_id,
@@ -338,6 +362,14 @@ pub async fn search_videos(
                             "isAdult": v.is_adult,
                             "category": v.category,
                             "createdAt": v.created_at,
+                            "uploaderId": v.uploader_id,
+                            "uploader_username": uname,
+                            "uploader_avatar": "",
+                            "uploader": {
+                                "id": v.uploader_id,
+                                "username": uname,
+                                "avatar": "",
+                            },
                         })
                     })
                     .collect();
@@ -364,19 +396,22 @@ pub async fn search_videos(
         };
 
         let sql = format!(
-            "SELECT id, file_id, title, description, thumbnail_url, category, tags,
-                    visibility::text AS visibility, is_short, is_adult, views, created_at
+            "SELECT videos.id, videos.file_id, videos.title, videos.description, videos.thumbnail_url,
+                    videos.category, videos.tags, videos.visibility::text AS visibility,
+                    videos.uploader_id, u.username AS uploader_username, u.avatar AS uploader_avatar,
+                    videos.is_short, videos.is_adult, videos.views, videos.created_at
              FROM videos
-             WHERE visibility = 'public'
-               AND is_short = false
-               AND streamtape_status IS DISTINCT FROM 'dead'
-               AND is_adult = $2
+             LEFT JOIN users u ON u.id = videos.uploader_id
+             WHERE videos.visibility = 'public'
+               AND videos.is_short = false
+               AND videos.streamtape_status IS DISTINCT FROM 'dead'
+               AND videos.is_adult = $2
                AND (
-                 search_vector @@ plainto_tsquery('english', $1)
-                 OR title ILIKE $3
-                 OR category ILIKE $3
-                 OR word_similarity($1, title) > 0.35
-                 OR EXISTS (SELECT 1 FROM unnest(tags) AS tag WHERE tag ILIKE $3)
+                 videos.search_vector @@ plainto_tsquery('english', $1)
+                 OR videos.title ILIKE $3
+                 OR videos.category ILIKE $3
+                 OR word_similarity($1, videos.title) > 0.35
+                 OR EXISTS (SELECT 1 FROM unnest(videos.tags) AS tag WHERE tag ILIKE $3)
                )
              ORDER BY {order}
              LIMIT 30"
@@ -392,23 +427,7 @@ pub async fn search_videos(
             return json_msg(StatusCode::INTERNAL_SERVER_ERROR, "Failed to search videos");
         };
         let total = videos.len() as i64;
-        let items: Vec<Value> = videos
-            .iter()
-            .map(|v| {
-                json!({
-                    "id": v.id.to_string(),
-                    "fileId": v.file_id,
-                    "title": v.title,
-                    "description": v.description.as_deref().unwrap_or_default(),
-                    "thumbnailUrl": v.thumbnail_url.as_deref().unwrap_or_default(),
-                    "views": v.views.unwrap_or(0),
-                    "isShort": v.is_short.unwrap_or(false),
-                    "isAdult": v.is_adult.unwrap_or(false),
-                    "category": v.category.as_deref().unwrap_or_default(),
-                    "createdAt": v.created_at,
-                })
-            })
-            .collect();
+        let items: Vec<Value> = videos.iter().map(video_summary_json).collect();
         (items, total)
     };
 
@@ -470,9 +489,11 @@ pub async fn autocomplete(
                 .map(|s| {
                     json!({
                         "id": s.id,
+                        "fileId": s.file_id,
                         "title": s.title,
                         "thumbnailUrl": s.thumbnail_url,
                         "category": s.category,
+                        "uploader_username": s.uploader_username,
                     })
                 })
                 .collect(),
@@ -482,13 +503,14 @@ pub async fn autocomplete(
     let videos = match videos {
         Some(v) => v,
         None => {
-            let video_rows = sqlx::query_as::<_, (Uuid, String, Option<String>, Option<String>)>(
-                "SELECT id, title, thumbnail_url, category
-                 FROM videos
-                 WHERE visibility = 'public' AND is_short = false AND is_adult = $2
-                   AND (title ILIKE $3 OR word_similarity($1, title) > 0.35
-                        OR EXISTS (SELECT 1 FROM unnest(tags) AS tag WHERE tag ILIKE $3))
-                 ORDER BY word_similarity($1, title) DESC, created_at DESC
+            let video_rows = sqlx::query_as::<_, (Uuid, String, String, Option<String>, Option<String>, Option<String>)>(
+                "SELECT v.id, v.file_id, v.title, v.thumbnail_url, v.category, u.username
+                 FROM videos v
+                 LEFT JOIN users u ON u.id = v.uploader_id
+                 WHERE v.visibility = 'public' AND v.is_short = false AND v.is_adult = $2
+                   AND (v.title ILIKE $3 OR word_similarity($1, v.title) > 0.35
+                        OR EXISTS (SELECT 1 FROM unnest(v.tags) AS tag WHERE tag ILIKE $3))
+                 ORDER BY word_similarity($1, v.title) DESC, v.created_at DESC
                  LIMIT 4",
             )
             .bind(&query)
@@ -502,12 +524,14 @@ pub async fn autocomplete(
             };
             video_rows
                 .into_iter()
-                .map(|(id, title, thumb, cat)| {
+                .map(|(id, file_id, title, thumb, cat, uname)| {
                     json!({
                         "id": id.to_string(),
+                        "fileId": file_id,
                         "title": title,
                         "thumbnailUrl": thumb.unwrap_or_default(),
                         "category": cat.unwrap_or_default(),
+                        "uploader_username": uname.unwrap_or_default(),
                     })
                 })
                 .collect()
@@ -581,10 +605,14 @@ pub async fn subscription_feed(
     }
     let offset = (page - 1) * limit;
 
-    let rows = sqlx::query_as::<_, (Uuid, String, String, Option<String>, Option<i32>, Option<bool>, Option<DateTime<Utc>>)>(
-        "SELECT v.id, v.file_id, v.title, v.thumbnail_url, v.views, v.is_short, v.created_at
+    let rows = sqlx::query_as::<_, VideoRow>(
+        "SELECT v.id, v.file_id, v.title, v.description, v.thumbnail_url,
+                v.category, v.tags, v.visibility::text AS visibility,
+                v.uploader_id, u.username AS uploader_username, u.avatar AS uploader_avatar,
+                v.is_short, v.is_adult, v.views, v.created_at
          FROM videos v
          JOIN subscriptions s ON s.subscribed_to_id = v.uploader_id
+         LEFT JOIN users u ON u.id = v.uploader_id
          WHERE s.subscriber_id = $1 AND v.visibility = 'public'
          ORDER BY v.created_at DESC
          LIMIT $2 OFFSET $3",
@@ -597,20 +625,7 @@ pub async fn subscription_feed(
 
     match rows {
         Ok(list) => {
-            let videos: Vec<_> = list
-                .into_iter()
-                .map(|(id, file_id, title, thumb, views, is_short, created_at)| {
-                    json!({
-                        "id": id.to_string(),
-                        "fileId": file_id,
-                        "title": title,
-                        "thumbnailUrl": thumb.unwrap_or_default(),
-                        "views": views.unwrap_or(0),
-                        "isShort": is_short.unwrap_or(false),
-                        "createdAt": created_at,
-                    })
-                })
-                .collect();
+            let videos: Vec<_> = list.iter().map(video_summary_json).collect();
             Json(json!({
                 "videos": videos,
                 "currentPage": page,

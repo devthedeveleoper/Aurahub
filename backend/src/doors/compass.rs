@@ -27,6 +27,9 @@ struct SummaryVideoRow {
     is_short: Option<bool>,
     is_adult: Option<bool>,
     created_at: Option<DateTime<Utc>>,
+    uploader_id: Uuid,
+    uploader_username: Option<String>,
+    uploader_avatar: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -45,6 +48,8 @@ fn to_summaries(videos: Vec<SummaryVideoRow>) -> Vec<Value> {
     videos
         .into_iter()
         .map(|v| {
+            let uname = v.uploader_username.as_deref().unwrap_or("Unknown");
+            let avatar = v.uploader_avatar.as_deref().unwrap_or_default();
             json!({
                 "id": v.id.to_string(),
                 "fileId": v.file_id,
@@ -56,6 +61,14 @@ fn to_summaries(videos: Vec<SummaryVideoRow>) -> Vec<Value> {
                 "isShort": v.is_short.unwrap_or(false),
                 "isAdult": v.is_adult.unwrap_or(false),
                 "createdAt": v.created_at,
+                "uploaderId": v.uploader_id.to_string(),
+                "uploader_username": uname,
+                "uploader_avatar": avatar,
+                "uploader": {
+                    "id": v.uploader_id.to_string(),
+                    "username": uname,
+                    "avatar": avatar,
+                },
             })
         })
         .collect()
@@ -72,23 +85,26 @@ async fn recommended_query(
     offset: i64,
 ) -> Result<Vec<SummaryVideoRow>, sqlx::Error> {
     sqlx::query_as::<_, SummaryVideoRow>(
-        "SELECT id, file_id, title, description, thumbnail_url, category, views, is_short, is_adult, created_at
+        "SELECT videos.id, videos.file_id, videos.title, videos.description, videos.thumbnail_url,
+                videos.category, videos.views, videos.is_short, videos.is_adult, videos.created_at,
+                videos.uploader_id, u.username AS uploader_username, u.avatar AS uploader_avatar
          FROM videos
-         WHERE visibility = 'public'
-           AND is_adult = $1
-           AND is_short = $2
-           AND ($3::text IS NULL OR category = $3)
+         LEFT JOIN users u ON u.id = videos.uploader_id
+         WHERE videos.visibility = 'public'
+           AND videos.is_adult = $1
+           AND videos.is_short = $2
+           AND ($3::text IS NULL OR videos.category = $3)
          ORDER BY (
-            (120.0 / POWER(GREATEST(0.1, EXTRACT(EPOCH FROM (NOW() - created_at)) / 3600.0) + 2.0, 1.2))
-            + (LEAST(35.0, LN(GREATEST(1, views)::double precision + 1.0) * 4.0))
-            + ((ABS(hashtext(id::text || $4)) % 100) * 0.70)
+            (120.0 / POWER(GREATEST(0.1, EXTRACT(EPOCH FROM (NOW() - videos.created_at)) / 3600.0) + 2.0, 1.2))
+            + (LEAST(35.0, LN(GREATEST(1, videos.views)::double precision + 1.0) * 4.0))
+            + ((ABS(hashtext(videos.id::text || $4)) % 100) * 0.70)
             + (CASE WHEN $5::uuid IS NOT NULL AND EXISTS (
                 SELECT 1 FROM watch_history wh WHERE wh.video_id = videos.id AND wh.user_id = $5
               ) THEN -60.0 ELSE 0.0 END)
             + (CASE WHEN $5::uuid IS NOT NULL AND EXISTS (
                 SELECT 1 FROM subscriptions sub WHERE sub.subscribed_to_id = videos.uploader_id AND sub.subscriber_id = $5
               ) THEN 20.0 ELSE 0.0 END)
-         ) DESC, created_at DESC
+         ) DESC, videos.created_at DESC
          LIMIT $6 OFFSET $7",
     )
     .bind(show_adult)
@@ -221,20 +237,23 @@ pub async fn suggestions(
             let cat = category.unwrap_or_default();
             let tags_vec = tags.unwrap_or_default();
             let Ok(videos) = sqlx::query_as::<_, SummaryVideoRow>(
-                "SELECT id, file_id, title, description, thumbnail_url, category, views, is_short, is_adult, created_at
+                "SELECT videos.id, videos.file_id, videos.title, videos.description, videos.thumbnail_url,
+                        videos.category, videos.views, videos.is_short, videos.is_adult, videos.created_at,
+                        videos.uploader_id, u.username AS uploader_username, u.avatar AS uploader_avatar
                  FROM videos
-                 WHERE visibility = 'public' AND id <> $1 AND is_short = false AND is_adult = $2
+                 LEFT JOIN users u ON u.id = videos.uploader_id
+                 WHERE videos.visibility = 'public' AND videos.id <> $1 AND videos.is_short = false AND videos.is_adult = $2
                  ORDER BY (
-                    (CASE WHEN $3 <> '' AND category = $3 THEN 30.0 ELSE 0.0 END)
-                    + (15.0 * (SELECT COUNT(*) FROM unnest(tags) AS video_tag WHERE video_tag = ANY($4::text[])))
-                    + (CASE WHEN uploader_id = $5 THEN 25.0 ELSE 0.0 END)
-                    + (100.0 / POWER(GREATEST(0.1, EXTRACT(EPOCH FROM (NOW() - created_at)) / 3600.0) + 2.0, 1.2))
-                    + (LEAST(30.0, LN(GREATEST(1, views)::double precision + 1.0) * 3.5))
-                    + ((ABS(hashtext(id::text || $6)) % 100) * 0.60)
+                    (CASE WHEN $3 <> '' AND videos.category = $3 THEN 30.0 ELSE 0.0 END)
+                    + (15.0 * (SELECT COUNT(*) FROM unnest(videos.tags) AS video_tag WHERE video_tag = ANY($4::text[])))
+                    + (CASE WHEN videos.uploader_id = $5 THEN 25.0 ELSE 0.0 END)
+                    + (100.0 / POWER(GREATEST(0.1, EXTRACT(EPOCH FROM (NOW() - videos.created_at)) / 3600.0) + 2.0, 1.2))
+                    + (LEAST(30.0, LN(GREATEST(1, videos.views)::double precision + 1.0) * 3.5))
+                    + ((ABS(hashtext(videos.id::text || $6)) % 100) * 0.60)
                     + (CASE WHEN $7::uuid IS NOT NULL AND EXISTS (
                         SELECT 1 FROM watch_history wh WHERE wh.video_id = videos.id AND wh.user_id = $7
                       ) THEN -50.0 ELSE 0.0 END)
-                 ) DESC, views DESC, created_at DESC
+                 ) DESC, videos.views DESC, videos.created_at DESC
                  LIMIT $8 OFFSET $9",
             )
             .bind(cur_id)
