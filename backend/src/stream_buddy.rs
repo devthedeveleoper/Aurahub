@@ -126,7 +126,7 @@ pub async fn poll_remote_upload(
                 if last_status.is_empty() { "unknown" } else { &last_status }
             ));
         }
-        tokio::time::sleep(Duration::from_secs(5)).await;
+        tokio::time::sleep(Duration::from_secs(60)).await;
 
         let body = match request_aura_api(Method::GET, "/remote/status", &[("id", remote_id)]).await
         {
