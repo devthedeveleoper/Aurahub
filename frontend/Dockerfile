@@ -1,4 +1,4 @@
-# Stage 1: Build static SPA
+# Stage 1: Build Node server
 FROM node:22-alpine AS builder
 
 WORKDIR /app
@@ -12,22 +12,16 @@ RUN npm ci
 COPY . .
 RUN npm run build
 
-# Stage 2: Serve static files with nginx (SPA fallback)
-FROM nginx:alpine
+# Stage 2: Minimal Node runtime
+FROM node:22-alpine
 
-RUN printf '%s\n' \
-  'server {' \
-  '    listen 80;' \
-  '    server_name _;' \
-  '    root /usr/share/nginx/html;' \
-  '    index index.html;' \
-  '    location / {' \
-  '        try_files $uri $uri/ /index.html;' \
-  '    }' \
-  '}' \
-  > /etc/nginx/conf.d/default.conf
+WORKDIR /app
 
-COPY --from=builder /app/build /usr/share/nginx/html
+COPY --from=builder /app/build ./build
+COPY --from=builder /app/package.json ./package.json
 
-EXPOSE 80
-CMD ["nginx", "-g", "daemon off;"]
+ENV NODE_ENV=production
+ENV HOST=0.0.0.0
+ENV PORT=3000
+EXPOSE 3000
+CMD ["node", "build"]
