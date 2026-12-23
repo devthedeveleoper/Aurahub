@@ -84,7 +84,7 @@ graph TD
 
 | Layer | Technology |
 | --- | --- |
-| Frontend | SvelteKit (Svelte 5 runes), TypeScript, Tailwind CSS v4, TanStack Query, Lucide Svelte, `adapter-auto` |
+| Frontend | SvelteKit (Svelte 5 runes), TypeScript, Tailwind CSS v4, TanStack Query, Lucide Svelte, `adapter-static` |
 | Backend | Rust (edition 2024), Axum 0.8, Tokio, `sqlx` (PostgreSQL), `redis` (Valkey), `krafka` (pure-Rust Kafka), `mongodb` 3.11, `reqwest`, `jsonwebtoken`, `bcrypt` |
 | Data & Infra | PostgreSQL, Valkey/Redis, Apache Kafka, OpenSearch, optional MongoDB (e.g. managed cloud services like Aiven) |
 | External Media | Aura Worker / Streamtape (video hosting & streaming), FreeImage.host (image uploads) |
@@ -211,6 +211,11 @@ Aurahub/
 ---
 
 ## Deployment Notes
-- **Frontend:** Built with `@sveltejs/adapter-auto` (supports Vercel, Netlify, etc. without host lock-in). Configure `PUBLIC_API_URL` in your host's environment variables.
+- **Frontend (Render Static Site):** Built with `@sveltejs/adapter-static` (`ssr = false`, `fallback: 'index.html'`).
+  - Root Directory: `frontend`
+  - Build Command: `npm install && npm run build`
+  - Publish Directory: `build`
+  - Env var: `PUBLIC_API_URL=https://your-backend.onrender.com/api`
+  - Redirects/Rewrites rule: Source `/*`, Destination `/index.html`, Action `Rewrite` (required for client-side routes on reload).
 - **Backend:** Render using [backend/Dockerfile](backend/Dockerfile) or native Rust (`cargo build --release --locked` → `./target/release/aurahub-backend`).
 - **Kafka consumer groups:** Existing groups use `GroupProtocol::Classic` for compatibility (one-time KIP-1274 deprecation warning is expected).

@@ -128,11 +128,10 @@ export function generateThumbnailSvg({
 }
 
 export function getFallbackThumbnailUrl(videoId: string, title?: string, category?: string) {
-	const seed = encodeURIComponent(videoId || 'default');
-	const params = new URLSearchParams();
-	if (title) params.set('title', title.slice(0, 80));
-	if (category) params.set('category', category);
-
-	const query = params.toString();
-	return `/api/thumbnail/${seed}${query ? `?${query}` : ''}`;
+	const svg = generateThumbnailSvg({
+		seed: videoId || 'default',
+		title: title ? title.slice(0, 80) : undefined,
+		category
+	});
+	return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
