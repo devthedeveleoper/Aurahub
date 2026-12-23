@@ -2,13 +2,36 @@ import { PUBLIC_API_URL } from '$app/env/public';
 import { contentModeState } from '#lib/consent.svelte';
 
 export const API_URL = PUBLIC_API_URL || '/api';
+const TOKEN_KEY = 'aurahub_token';
+
+export function getAuthToken(): string | null {
+	if (typeof localStorage === 'undefined') return null;
+	try {
+		return localStorage.getItem(TOKEN_KEY);
+	} catch {
+		return null;
+	}
+}
+
+export function setAuthToken(token: string | null) {
+	if (typeof localStorage === 'undefined') return;
+	try {
+		if (token) localStorage.setItem(TOKEN_KEY, token);
+		else localStorage.removeItem(TOKEN_KEY);
+	} catch {}
+}
 
 export async function fetchApi<T = any>(endpoint: string, options: RequestInit = {}): Promise<T> {
 	const isFormData = options.body instanceof FormData;
-	const headers: HeadersInit = { ...options.headers };
+	const headers: Record<string, string> = { ...(options.headers as Record<string, string>) };
 
 	if (!isFormData) {
-		(headers as Record<string, string>)['Content-Type'] = 'application/json';
+		headers['Content-Type'] = 'application/json';
+	}
+
+	const token = getAuthToken();
+	if (token && !headers['Authorization']) {
+		headers['Authorization'] = `Bearer ${token}`;
 	}
 
 	let finalEndpoint = endpoint;

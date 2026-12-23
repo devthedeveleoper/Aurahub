@@ -24,7 +24,7 @@
 		Bookmark,
 		ShieldCheck
 	} from 'lucide-svelte';
-	import { fetchApi } from '#lib/api';
+	import { fetchApi, setAuthToken } from '#lib/api';
 	import { userState, setUser, clearUser } from '#lib/user.svelte';
 	import { contentModeState, initContentMode, toggleContentMode, setContentMode } from '#lib/consent.svelte';
 	import NotificationBell from '#lib/components/NotificationBell.svelte';
@@ -108,6 +108,7 @@
 				setContentMode(false);
 			}
 		} catch {
+			setAuthToken(null);
 			clearUser();
 			if (contentModeState.isAdult) {
 				setContentMode(false);
@@ -161,10 +162,12 @@
 	async function handleLogout() {
 		try {
 			await fetchApi('/auth/logout', { method: 'POST' });
-			clearUser();
-			window.location.href = '/login';
 		} catch (err) {
 			console.error(err);
+		} finally {
+			setAuthToken(null);
+			clearUser();
+			window.location.href = '/login';
 		}
 	}
 

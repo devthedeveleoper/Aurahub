@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Loader2 } from 'lucide-svelte';
-	import { fetchApi } from '#lib/api';
+	import { fetchApi, setAuthToken } from '#lib/api';
 	import { createMutation } from '@tanstack/svelte-query';
 	import { z } from 'zod';
 	import { Button } from '#lib/components/ui/button';
@@ -23,7 +23,8 @@
 				body: JSON.stringify(data)
 			});
 		},
-		onSuccess: () => {
+		onSuccess: (data: any) => {
+			if (data?.token) setAuthToken(data.token);
 			window.location.href = '/';
 		}
 	}));

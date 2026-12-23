@@ -241,11 +241,12 @@ pub async fn login(
         return json_msg(StatusCode::INTERNAL_SERVER_ERROR, "Could not login");
     };
 
-    let jar = jar.add(build_jwt_cookie(token, false));
+    let jar = jar.add(build_jwt_cookie(token.clone(), false));
     (
         jar,
         Json(json!({
             "message": "success",
+            "token": token,
             "user": {
                 "id": user.id.to_string(),
                 "username": user.username,

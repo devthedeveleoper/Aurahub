@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { fetchApi, API_URL } from '#lib/api';
+	import { fetchApi, getAuthToken, API_URL } from '#lib/api';
 	import { userState } from '#lib/user.svelte';
 	import { createQuery, createMutation, useQueryClient } from '@tanstack/svelte-query';
 	import {
@@ -57,7 +57,10 @@
 	$effect(() => {
 		if (!userState.user || typeof window === 'undefined') return;
 
-		const streamUrl = `${API_URL}/notifications/stream`;
+		const token = getAuthToken();
+		const streamUrl = token
+			? `${API_URL}/notifications/stream?token=${encodeURIComponent(token)}`
+			: `${API_URL}/notifications/stream`;
 		const es = new EventSource(streamUrl, { withCredentials: true });
 
 		es.addEventListener('init', (e: MessageEvent) => {
