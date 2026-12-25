@@ -14,12 +14,10 @@
 	let {
 		videoId = '',
 		playlistId = null,
-		isTheaterMode = false,
 		streamedSuggestions = null
 	}: {
 		videoId?: string;
 		playlistId?: string | null;
-		isTheaterMode?: boolean;
 		streamedSuggestions?: Promise<any> | null;
 	} = $props();
 
@@ -120,6 +118,21 @@
 		return `${n}`;
 	}
 
+	let suggestionVideos = $derived.by(() => {
+		const seen = new Set<string>();
+		const list: any[] = [];
+		for (const p of suggestionsQuery.data?.pages || []) {
+			for (const v of p?.videos || []) {
+				if (v.isShort) continue;
+				const key = String(v.id || v.fileId);
+				if (!key || seen.has(key)) continue;
+				seen.add(key);
+				list.push(v);
+			}
+		}
+		return list;
+	});
+
 	function formatDuration(seconds: number) {
 		if (!seconds) return '';
 		const h = Math.floor(seconds / 3600);
@@ -130,10 +143,7 @@
 	}
 </script>
 
-<aside
-	aria-label="Up next"
-	class="flex min-w-0 flex-col gap-3 {isTheaterMode ? 'lg:col-start-2 lg:row-start-2' : ''}"
->
+<section aria-label="Up next" class="flex min-w-0 flex-col gap-4 border-t border-[var(--border)] pt-5">
 	{#if playlistQuery.isPending && playlistId}
 		<Skeleton class="h-56 w-full" />
 	{:else if playlistQuery.data && playlistQuery.data.videos}
@@ -189,71 +199,71 @@
 	</div>
 
 	{#if suggestionsQuery.isPending}
-		<div class="flex flex-col gap-3">
-			{#each Array(6) as _}
-				<div class="flex gap-2.5">
-					<Skeleton class="aspect-video w-[144px] shrink-0" />
-					<div class="flex-1 space-y-1.5">
-						<Skeleton class="h-3.5 w-full" />
-						<Skeleton class="h-3.5 w-2/3" />
-						<Skeleton class="h-3 w-1/2" />
+		<div class="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+			{#each Array(8) as _}
+				<div class="flex flex-col gap-2">
+					<Skeleton class="aspect-video w-full" />
+					<div class="flex items-start gap-2.5">
+						<Skeleton class="h-8 w-8 shrink-0 rounded-full" />
+						<div class="flex-1 space-y-1.5">
+							<Skeleton class="h-3.5 w-11/12" />
+							<Skeleton class="h-3 w-1/2" />
+						</div>
 					</div>
 				</div>
 			{/each}
 		</div>
-	{:else if suggestionsQuery.data}
-		<div class="flex flex-col gap-3">
-			{#each suggestionsQuery.data.pages as page}
-				{#each (page.videos || []).filter((v: any) => !v.isShort) as nextVideo (nextVideo.id || nextVideo.fileId)}
-					{@const uname = nextVideo.uploader?.username || nextVideo.uploader_username || 'Unknown'}
-					{@const avatar = resolveAvatar(nextVideo.uploader?.avatar || nextVideo.uploader_avatar, uname)}
-					<a
-						href={`/watch/${nextVideo.fileId || nextVideo.id}`}
-						class="group flex min-w-0 items-start gap-2.5 rounded-[6px]"
-					>
-						<VideoThumbnail video={nextVideo} class="aspect-video w-[144px] shrink-0 sm:w-[152px]">
-							<WatchLaterButton videoId={nextVideo.id} />
-							{#if nextVideo.duration}
-								<span class="absolute right-1 bottom-1 rounded-[6px] bg-[#121416]/85 px-1.5 py-0.5 text-xs font-medium leading-4 tabular-nums text-[#eceef0]">
-									{formatDuration(nextVideo.duration)}
-								</span>
-							{/if}
-						</VideoThumbnail>
+	{:else if suggestionVideos.length > 0}
+		<div class="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+			{#each suggestionVideos as nextVideo (nextVideo.id || nextVideo.fileId)}
+				{@const uname = nextVideo.uploader?.username || nextVideo.uploader_username || 'Unknown'}
+				{@const avatar = resolveAvatar(nextVideo.uploader?.avatar || nextVideo.uploader_avatar, uname)}
+				<a
+					href={`/watch/${nextVideo.fileId || nextVideo.id}`}
+					class="group flex min-w-0 flex-col gap-2 rounded-[6px]"
+				>
+					<VideoThumbnail video={nextVideo} class="aspect-video w-full">
+						<WatchLaterButton videoId={nextVideo.id} />
+						{#if nextVideo.duration}
+							<span class="absolute right-1.5 bottom-1.5 rounded-[6px] bg-[#121416]/85 px-1.5 py-0.5 text-xs font-medium leading-4 tabular-nums text-[#eceef0]">
+								{formatDuration(nextVideo.duration)}
+							</span>
+						{/if}
+					</VideoThumbnail>
+					<div class="flex min-w-0 items-start gap-2.5">
+						<img
+							src={avatar}
+							alt={uname}
+							loading="lazy"
+							class="mt-0.5 h-8 w-8 shrink-0 rounded-full border border-[var(--border)] object-cover"
+						/>
 						<div class="flex min-w-0 flex-1 flex-col gap-0.5">
 							<h3
-								class="line-clamp-2 text-sm font-medium leading-snug text-[var(--text)] transition-colors duration-150 group-hover:text-[var(--accent)]"
+								class="line-clamp-2 text-sm font-semibold leading-snug text-[var(--text)] transition-colors duration-150 group-hover:text-[var(--accent)]"
 								title={nextVideo.title}
 							>
 								{nextVideo.title}
 							</h3>
-							<div class="mt-0.5 flex items-center gap-1.5 text-xs text-[var(--text-2)]">
-								<img
-									src={avatar}
-									alt={uname}
-									loading="lazy"
-									class="h-4 w-4 shrink-0 rounded-full object-cover"
-								/>
-								<span class="truncate">{uname}</span>
-							</div>
-							<span class="text-xs tabular-nums text-[var(--text-2)]">
+							<p class="truncate text-xs text-[var(--text-2)]">{uname}</p>
+							<p class="text-xs tabular-nums text-[var(--text-2)]">
 								{formatViews(nextVideo.views)} views · {formatTimeAgo(
 									nextVideo.createdAt || nextVideo.created_at
 								)}
-							</span>
+							</p>
 						</div>
-					</a>
-				{/each}
+					</div>
+				</a>
 			{/each}
-
-			{#if suggestionsQuery.hasNextPage}
-				<div use:infiniteScroll class="flex justify-center py-3">
-					{#if suggestionsQuery.isFetchingNextPage}
-						<Loader2 class="h-4 w-4 animate-spin text-[var(--text-2)]" />
-					{/if}
-				</div>
-			{/if}
 		</div>
+
+		{#if suggestionsQuery.hasNextPage}
+			<div use:infiniteScroll class="flex justify-center py-3">
+				{#if suggestionsQuery.isFetchingNextPage}
+					<Loader2 class="h-4 w-4 animate-spin text-[var(--text-2)]" />
+				{/if}
+			</div>
+		{/if}
 	{:else}
 		<p class="py-4 text-sm text-[var(--text-2)]">No recommendations available.</p>
 	{/if}
-</aside>
+</section>

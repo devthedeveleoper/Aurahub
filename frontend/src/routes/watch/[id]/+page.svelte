@@ -328,11 +328,11 @@
 	{/if}
 </svelte:head>
 
-<div class="grid grid-cols-1 gap-6 pb-8 {isTheaterMode ? 'lg:grid-cols-[minmax(0,1fr)_360px]' : 'lg:grid-cols-[minmax(0,1fr)_360px]'}">
+<div class="mx-auto w-full space-y-6 pb-8 {isTheaterMode ? 'max-w-[1440px]' : 'max-w-5xl'}">
 	<!-- Primary column -->
-	<div class={isTheaterMode ? 'contents' : 'min-w-0 space-y-4'}>
+	<div class="min-w-0 space-y-4">
 		<!-- Player -->
-		<div class={isTheaterMode ? 'lg:col-span-2 lg:col-start-1 lg:row-start-1' : ''}>
+		<div>
 			{#if videoQuery.isPending}
 				<Skeleton class="w-full {isTheaterMode ? 'h-[55vh] lg:h-[75vh]' : 'aspect-video'}" />
 			{:else if videoQuery.isError}
@@ -402,7 +402,7 @@
 		</div>
 
 		<!-- Title, channel, actions, description, comments -->
-		<div class="min-w-0 space-y-4 {isTheaterMode ? 'lg:col-start-1 lg:row-start-2' : ''}">
+		<div class="min-w-0 space-y-4">
 			{#if videoQuery.isPending}
 				<div class="space-y-3">
 					<Skeleton class="h-6 w-3/4" />
@@ -546,6 +546,6 @@
 		</div>
 	</div>
 
-	<!-- Up next (right on desktop, below on mobile) -->
-	<WatchSidebar {videoId} {playlistId} {isTheaterMode} streamedSuggestions={data.suggestions} />
+	<!-- Up next (below comments) -->
+	<WatchSidebar {videoId} {playlistId} streamedSuggestions={data.suggestions} />
 </div>
