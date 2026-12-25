@@ -1,29 +1,40 @@
 <script lang="ts">
-	import { fetchApi } from '#lib/api';
-	import { userState } from '#lib/user.svelte';
+	import { goto } from '$app/navigation';
+	import { fetchApi } from '#lib/postbox';
+	import { getResident } from '#lib/resident.svelte';
 	import { Clock, Check } from 'lucide-svelte';
+
+	const userState = getResident();
 
 	let { videoId } = $props();
 	let isSaved = $state(false);
+	let isPending = $state(false);
 
 	async function toggleWatchLater(e: Event) {
 		e.preventDefault();
 		e.stopPropagation();
 
 		if (!userState.user) {
-			window.location.href = '/login';
+			goto('/login');
 			return;
 		}
+		if (isPending) return;
+
+		const previous = isSaved;
+		const action = previous ? 'remove' : 'add';
+		isSaved = !previous;
+		isPending = true;
 
 		try {
-			const action = isSaved ? 'remove' : 'add';
 			await fetchApi('/user/watch-later', {
 				method: 'POST',
 				body: JSON.stringify({ videoId, action })
 			});
-			isSaved = !isSaved;
 		} catch (err) {
+			isSaved = previous;
 			console.error('Failed to toggle watch later', err);
+		} finally {
+			isPending = false;
 		}
 	}
 </script>

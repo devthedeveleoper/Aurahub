@@ -1,8 +1,11 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { fetchApi, getAuthToken, API_URL } from '#lib/api';
-	import { userState } from '#lib/user.svelte';
+	import { goto } from '$app/navigation';
+	import { fetchApi, getAuthToken, API_URL } from '#lib/postbox';
+	import { getResident } from '#lib/resident.svelte';
 	import { createQuery, createMutation, useQueryClient } from '@tanstack/svelte-query';
+
+	const userState = getResident();
 	import {
 		Bell,
 		Heart,
@@ -225,7 +228,7 @@
 		closeDropdown();
 		toastNotification = null;
 		if (n.videoId) {
-			window.location.href = `/watch/${n.videoId}`;
+			goto(`/watch/${n.videoId}`);
 		}
 	}
 

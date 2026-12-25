@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { getFallbackThumbnailUrl } from '#lib/thumbnailSvg';
-	import { fetchApi } from '#lib/api';
+	import { getFallbackThumbnailUrl } from '#lib/postcards';
+	import { fetchApi } from '#lib/postbox';
 
 	let {
 		video,

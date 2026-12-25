@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onDestroy } from 'svelte';
 	import {
 		Dialog,
 		DialogContent,
@@ -10,7 +11,7 @@
 	import { Label } from '#lib/components/ui/label';
 	import { Textarea } from '#lib/components/ui/textarea';
 	import { Button } from '#lib/components/ui/button';
-	import { fetchApi } from '#lib/api';
+	import { fetchApi } from '#lib/postbox';
 	import { createMutation, useQueryClient } from '@tanstack/svelte-query';
 	import {
 		Loader2,
@@ -84,12 +85,25 @@
 		}
 	}
 
+	let previewObjectUrl: string | null = null;
+
+	function revokePreviewUrl() {
+		if (previewObjectUrl) {
+			URL.revokeObjectURL(previewObjectUrl);
+			previewObjectUrl = null;
+		}
+	}
+
+	onDestroy(revokePreviewUrl);
+
 	function handleThumbnailSelect(e: Event) {
 		const target = e.target as HTMLInputElement;
 		if (target.files && target.files.length > 0) {
+			revokePreviewUrl();
 			thumbnailFile = target.files[0];
 			try {
-				thumbnailPreview = URL.createObjectURL(thumbnailFile);
+				previewObjectUrl = URL.createObjectURL(thumbnailFile);
+				thumbnailPreview = previewObjectUrl;
 			} catch {
 				thumbnailPreview = '';
 			}
@@ -99,6 +113,7 @@
 	// Sync local state when video prop changes or modal opens
 	$effect(() => {
 		if (open && video) {
+			revokePreviewUrl();
 			title = video.title || '';
 			description = video.description || '';
 			category = video.category || 'Other';

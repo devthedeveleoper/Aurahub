@@ -3,24 +3,29 @@
 	import { Button } from '#lib/components/ui/button';
 	import { Input } from '#lib/components/ui/input';
 	import { Skeleton } from '#lib/components/ui/skeleton';
-	import { fetchApi } from '#lib/api';
-	import { userState } from '#lib/user.svelte';
+	import { fetchApi } from '#lib/postbox';
+	import { getResident } from '#lib/resident.svelte';
 	import { createQuery, createMutation, useQueryClient } from '@tanstack/svelte-query';
+
+	const userState = getResident();
 
 	let {
 		videoId = '',
 		resolvedVideoId = '',
 		uploaderUsername = '',
-		uploaderId = ''
+		uploaderId = '',
+		streamedComments = null
 	}: {
 		videoId?: string;
 		resolvedVideoId?: string;
 		uploaderUsername?: string;
 		uploaderId?: string;
+		streamedComments?: Promise<any[]> | null;
 	} = $props();
 
 	const queryClient = useQueryClient();
 	let newCommentText = $state('');
+	let consumedStreamedId = '';
 
 	let activeVideoId = $derived(resolvedVideoId || videoId);
 
@@ -28,6 +33,10 @@
 		() => ({
 			queryKey: ['comments', activeVideoId],
 			queryFn: async () => {
+				if (streamedComments && consumedStreamedId !== activeVideoId) {
+					consumedStreamedId = activeVideoId;
+					return await streamedComments;
+				}
 				const res = await fetchApi(`/comments/${activeVideoId}`);
 				return res.comments || res.data || [];
 			}
@@ -43,8 +52,36 @@
 					body: JSON.stringify({ videoId: activeVideoId, content, text: content })
 				});
 			},
-			onSuccess: () => {
+			onMutate: async (content: string) => {
+				await queryClient.cancelQueries({ queryKey: ['comments', activeVideoId] });
+				const previous = queryClient.getQueryData(['comments', activeVideoId]);
+				const prevText = newCommentText;
+				const tempComment = {
+					id: `temp-${Date.now()}`,
+					content,
+					text: content,
+					createdAt: new Date().toISOString(),
+					authorId: userState.user?.id,
+					user: {
+						id: userState.user?.id,
+						username: userState.user?.username,
+						avatar: userState.user?.avatar
+					}
+				};
 				newCommentText = '';
+				queryClient.setQueryData(['comments', activeVideoId], (old: any) => [
+					tempComment,
+					...(Array.isArray(old) ? old : [])
+				]);
+				return { previous, prevText };
+			},
+			onError: (_err, _vars, context: any) => {
+				if (context?.previous !== undefined) {
+					queryClient.setQueryData(['comments', activeVideoId], context.previous);
+				}
+				if (context?.prevText) newCommentText = context.prevText;
+			},
+			onSettled: () => {
 				queryClient.invalidateQueries({ queryKey: ['comments', activeVideoId] });
 				if (videoId !== activeVideoId) {
 					queryClient.invalidateQueries({ queryKey: ['comments', videoId] });
@@ -61,7 +98,22 @@
 					method: 'DELETE'
 				});
 			},
-			onSuccess: () => {
+			onMutate: async (commentId: string) => {
+				await queryClient.cancelQueries({ queryKey: ['comments', activeVideoId] });
+				const previous = queryClient.getQueryData(['comments', activeVideoId]);
+				queryClient.setQueryData(['comments', activeVideoId], (old: any) =>
+					Array.isArray(old)
+						? old.filter((c: any) => (c.id || c._id) !== commentId)
+						: old
+				);
+				return { previous };
+			},
+			onError: (_err, _vars, context: any) => {
+				if (context?.previous !== undefined) {
+					queryClient.setQueryData(['comments', activeVideoId], context.previous);
+				}
+			},
+			onSettled: () => {
 				queryClient.invalidateQueries({ queryKey: ['comments', activeVideoId] });
 				if (videoId !== activeVideoId) {
 					queryClient.invalidateQueries({ queryKey: ['comments', videoId] });

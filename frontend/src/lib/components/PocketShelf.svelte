@@ -1,9 +1,11 @@
 <script lang="ts">
-	import { fetchApi } from '#lib/api';
+	import { fetchApi } from '#lib/postbox';
 	import { Plus, X, ListVideo, Loader2, Check } from 'lucide-svelte';
-	import { userState } from '#lib/user.svelte';
+	import { getResident } from '#lib/resident.svelte';
 	import { onMount } from 'svelte';
 	import { fade, scale } from 'svelte/transition';
+
+	const userState = getResident();
 
 	let { videoId, isOpen = $bindable(false) } = $props<{ videoId: string; isOpen: boolean }>();
 

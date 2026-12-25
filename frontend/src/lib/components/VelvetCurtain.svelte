@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { ShieldAlert, AlertTriangle, CheckCircle, X } from 'lucide-svelte';
 	import { Button } from '#lib/components/ui/button';
-	import { grantAdultConsent, setContentMode } from '#lib/consent.svelte';
+	import { getContentMode } from '#lib/gatekeeper.svelte';
+
+	const contentModeState = getContentMode();
 
 	let {
 		isOpen = $bindable(false),
@@ -14,8 +16,8 @@
 	} = $props();
 
 	function handleConfirm() {
-		grantAdultConsent();
-		setContentMode(true);
+		contentModeState.grantAdultConsent();
+		contentModeState.setMode(true);
 		isOpen = false;
 		if (onConsent) {
 			onConsent();

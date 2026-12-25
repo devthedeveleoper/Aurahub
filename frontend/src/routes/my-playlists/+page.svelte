@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { fetchApi } from '#lib/api';
+	import { fetchApi } from '#lib/postbox';
 	import { ListVideo, Plus, Trash2 } from 'lucide-svelte';
 	import { createQuery, createMutation, useQueryClient } from '@tanstack/svelte-query';
 	import { Skeleton } from '#lib/components/ui/skeleton';

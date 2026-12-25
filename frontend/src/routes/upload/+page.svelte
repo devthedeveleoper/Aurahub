@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
-	import { fetchApi } from '#lib/api';
+	import { fetchApi } from '#lib/postbox';
 	import {
 		UploadCloud,
 		FileVideo,
@@ -14,7 +14,7 @@
 		Hash,
 		Plus
 	} from 'lucide-svelte';
-	import PlaylistUploadForm from '#lib/components/PlaylistUploadForm.svelte';
+	import PlaylistUploadForm from '#lib/components/BundleCrate.svelte';
 	import { Button } from '#lib/components/ui/button';
 	import { Input } from '#lib/components/ui/input';
 	import { Label } from '#lib/components/ui/label';

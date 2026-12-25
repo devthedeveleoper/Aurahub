@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { fetchApi } from '#lib/api';
-	import VideoThumbnail from '#lib/components/VideoThumbnail.svelte';
+	import { fetchApi } from '#lib/postbox';
+	import VideoThumbnail from '#lib/components/StampFrame.svelte';
 	import { X } from 'lucide-svelte';
 	import { createQuery, createMutation, useQueryClient } from '@tanstack/svelte-query';
 	import { Skeleton } from '#lib/components/ui/skeleton';

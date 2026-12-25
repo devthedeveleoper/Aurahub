@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { fetchApi } from '#lib/api';
+	import { fetchApi } from '#lib/postbox';
 	import {
 		Plus,
 		Trash2,
@@ -34,35 +34,6 @@
 	let completedCount = $state(0);
 	let createdPlaylist: any = $state(null);
 	let abortFlag = $state(false);
-
-	$effect(() => {
-		if (typeof window === 'undefined') return;
-
-		const handleBatchProgress = (e: any) => {
-			const data = e.detail;
-			if (!data) return;
-
-			const targetItem = items.find((i) => i.title.trim() === data.title?.trim());
-			if (targetItem) {
-				if (data.status === 'completed') {
-					targetItem.status = 'completed';
-					targetItem.progress = 100;
-					completedCount = items.filter((i) => i.status === 'completed').length;
-				} else if (data.status === 'downloading') {
-					targetItem.status = 'downloading';
-					targetItem.progress = data.progress || 50;
-				} else if (data.status === 'error') {
-					targetItem.status = 'error';
-					targetItem.error = data.error || 'Failed';
-				}
-			}
-		};
-
-		window.addEventListener('batch_upload_progress', handleBatchProgress);
-		return () => {
-			window.removeEventListener('batch_upload_progress', handleBatchProgress);
-		};
-	});
 
 	function addRow() {
 		items = [
@@ -139,6 +110,7 @@
 			if (typeof data.progress === 'number') item.progress = data.progress;
 			if (data.error) item.error = data.error;
 			if (data.status === 'completed') {
+				item.progress = 100;
 				completedCount = items.filter((i) => i.status === 'completed').length;
 			}
 		}

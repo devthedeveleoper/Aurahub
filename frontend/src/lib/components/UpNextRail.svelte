@@ -1,24 +1,29 @@
 <script lang="ts">
 	import { Play, Loader2, RotateCw } from 'lucide-svelte';
-	import VideoThumbnail from '#lib/components/VideoThumbnail.svelte';
-	import WatchLaterButton from '#lib/components/WatchLaterButton.svelte';
+	import VideoThumbnail from '#lib/components/StampFrame.svelte';
+	import WatchLaterButton from '#lib/components/BookmarkPin.svelte';
 	import { Skeleton } from '#lib/components/ui/skeleton';
 	import { Button } from '#lib/components/ui/button';
-	import { fetchApi } from '#lib/api';
-	import { contentModeState } from '#lib/consent.svelte';
+	import { fetchApi } from '#lib/postbox';
+	import { getContentMode } from '#lib/gatekeeper.svelte';
 	import { createQuery, createInfiniteQuery, useQueryClient } from '@tanstack/svelte-query';
+
+	const contentModeState = getContentMode();
 
 	let {
 		videoId = '',
 		playlistId = null,
-		isTheaterMode = false
+		isTheaterMode = false,
+		streamedSuggestions = null
 	}: {
 		videoId?: string;
 		playlistId?: string | null;
 		isTheaterMode?: boolean;
+		streamedSuggestions?: Promise<any> | null;
 	} = $props();
 
 	const queryClient = useQueryClient();
+	let consumedStreamedKey = '';
 
 	function generateSeed(): string {
 		return Math.random().toString(36).substring(2, 10);
@@ -49,6 +54,16 @@
 		() => ({
 			queryKey: ['suggestions', videoId, contentModeState.isAdult, sidebarSeed],
 			queryFn: async ({ pageParam = 1 }) => {
+				if (
+					pageParam === 1 &&
+					streamedSuggestions &&
+					!contentModeState.isAdult &&
+					consumedStreamedKey !== videoId
+				) {
+					consumedStreamedKey = videoId;
+					const streamed = await streamedSuggestions;
+					if (streamed) return streamed;
+				}
 				return await fetchApi(
 					`/videos/suggestions?exclude=${videoId}&limit=10&page=${pageParam}&seed=${sidebarSeed}`
 				);

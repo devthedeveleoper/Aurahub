@@ -1,5 +1,5 @@
 import { PUBLIC_API_URL } from '$app/env/public';
-import { contentModeState } from '#lib/consent.svelte';
+import { isAdultModeBrowser } from '#lib/gatekeeper.svelte';
 
 export const API_URL = PUBLIC_API_URL || '/api';
 const TOKEN_KEY = 'aurahub_token';
@@ -35,7 +35,7 @@ export async function fetchApi<T = any>(endpoint: string, options: RequestInit =
 	}
 
 	let finalEndpoint = endpoint;
-	if (contentModeState.isAdult && !finalEndpoint.includes('adult=')) {
+	if (isAdultModeBrowser() && !finalEndpoint.includes('adult=')) {
 		const separator = finalEndpoint.includes('?') ? '&' : '?';
 		finalEndpoint += `${separator}adult=true`;
 	}

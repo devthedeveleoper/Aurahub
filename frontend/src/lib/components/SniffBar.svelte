@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { fetchApi } from '#lib/api';
-	import VideoThumbnail from '#lib/components/VideoThumbnail.svelte';
+	import { fetchApi } from '#lib/postbox';
+	import VideoThumbnail from '#lib/components/StampFrame.svelte';
 	import { Search, Film, User as UserIcon, ArrowRight } from 'lucide-svelte';
 
 	interface AutocompleteVideo {
