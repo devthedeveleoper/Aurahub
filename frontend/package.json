@@ -42,6 +42,8 @@
 		"#lib/*": "./src/lib/*"
 	},
 	"dependencies": {
+		"@dicebear/core": "^11.2.1",
+		"@dicebear/styles": "^11.2.1",
 		"@tanstack/svelte-query": "^6.3.1",
 		"bits-ui": "^2.19.5",
 		"clsx": "^2.1.1",

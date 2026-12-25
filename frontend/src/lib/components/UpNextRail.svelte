@@ -5,6 +5,7 @@
 	import { Skeleton } from '#lib/components/ui/skeleton';
 	import { Button } from '#lib/components/ui/button';
 	import { fetchApi } from '#lib/postbox';
+	import { resolveAvatar } from '#lib/avatar';
 	import { getContentMode } from '#lib/gatekeeper.svelte';
 	import { createQuery, createInfiniteQuery, useQueryClient } from '@tanstack/svelte-query';
 
@@ -205,7 +206,7 @@
 			{#each suggestionsQuery.data.pages as page}
 				{#each (page.videos || []).filter((v: any) => !v.isShort) as nextVideo (nextVideo.id || nextVideo.fileId)}
 					{@const uname = nextVideo.uploader?.username || nextVideo.uploader_username || 'Unknown'}
-					{@const avatar = nextVideo.uploader?.avatar || nextVideo.uploader_avatar || `https://api.dicebear.com/7.x/identicon/svg?seed=${encodeURIComponent(uname)}`}
+					{@const avatar = resolveAvatar(nextVideo.uploader?.avatar || nextVideo.uploader_avatar, uname)}
 					<a
 						href={`/watch/${nextVideo.fileId || nextVideo.id}`}
 						class="group flex min-w-0 items-start gap-2.5 rounded-[6px]"

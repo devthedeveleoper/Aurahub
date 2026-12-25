@@ -26,6 +26,7 @@
 		ShieldCheck
 	} from 'lucide-svelte';
 	import { fetchApi, setAuthToken } from '#lib/postbox';
+	import { resolveAvatar } from '#lib/avatar';
 	import { ResidentState, setResident } from '#lib/resident.svelte';
 	import { ContentModeState, setContentModeCtx } from '#lib/gatekeeper.svelte';
 	import { MiniPlayerState, setMiniPlayer } from '#lib/player.svelte';
@@ -372,8 +373,7 @@
 									aria-label="Your channel"
 								>
 									<img
-										src={userState.user.avatar ||
-											`https://api.dicebear.com/7.x/identicon/svg?seed=${userState.user.username}`}
+										src={resolveAvatar(userState.user.avatar, userState.user.username)}
 										alt={userState.user.username}
 										class="h-7 w-7 rounded-full border border-[var(--border)] object-cover"
 									/>
@@ -524,8 +524,7 @@
 			{#if userState.isLoaded && userState.user}
 				<a href="/profile/{userState.user.username}" class="flex flex-col items-center gap-0.5 px-2 py-1 {isActive(`/profile/${userState.user.username}`) ? 'font-medium text-[var(--accent)]' : 'text-[var(--text-2)]'}">
 					<img
-						src={userState.user.avatar ||
-							`https://api.dicebear.com/7.x/identicon/svg?seed=${userState.user.username}`}
+						src={resolveAvatar(userState.user.avatar, userState.user.username)}
 						alt={userState.user.username}
 						class="h-[18px] w-[18px] rounded-full object-cover"
 					/>

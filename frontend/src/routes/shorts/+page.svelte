@@ -2,6 +2,7 @@
 	import { tick } from 'svelte';
 	import type { Snapshot } from './$types';
 	import { fetchApi } from '#lib/postbox';
+	import { resolveAvatar } from '#lib/avatar';
 	import { getContentMode } from '#lib/gatekeeper.svelte';
 	import { ThumbsUp, MessageSquare, Share2, Check, Loader2 } from 'lucide-svelte';
 
@@ -116,8 +117,7 @@
 					<div class="pointer-events-auto min-w-0 flex-1 pr-14">
 						<a href={`/profile/${short.uploader?.username}`} class="mb-1.5 flex items-center gap-2">
 							<img
-								src={short.uploader?.avatar ||
-									`https://api.dicebear.com/7.x/identicon/svg?seed=${short.uploader?.username}`}
+								src={resolveAvatar(short.uploader?.avatar, short.uploader?.username)}
 								alt={short.uploader?.username}
 								class="h-7 w-7 rounded-full object-cover"
 							/>

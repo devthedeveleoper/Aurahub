@@ -4,6 +4,7 @@
 	import { Input } from '#lib/components/ui/input';
 	import { Skeleton } from '#lib/components/ui/skeleton';
 	import { fetchApi } from '#lib/postbox';
+	import { resolveAvatar } from '#lib/avatar';
 	import { getResident } from '#lib/resident.svelte';
 	import { createQuery, createMutation, useQueryClient } from '@tanstack/svelte-query';
 
@@ -184,7 +185,7 @@
 		class="mb-5 flex items-start gap-3"
 	>
 		<img
-			src={userState.user?.avatar || `https://api.dicebear.com/7.x/identicon/svg?seed=Guest`}
+			src={resolveAvatar(userState.user?.avatar, userState.user?.username || 'Guest')}
 			alt="Your avatar"
 			class="mt-0.5 h-7 w-7 shrink-0 rounded-full border border-[var(--border)] object-cover"
 		/>
@@ -229,9 +230,10 @@
 				{@const isUploader = (comment.user?.username || comment.author?.username) === uploaderUsername}
 				<div class="group flex items-start gap-3 py-3">
 					<img
-						src={comment.user?.avatar ||
-							comment.author?.avatar ||
-							`https://api.dicebear.com/7.x/identicon/svg?seed=${comment.user?.username || comment.author?.username || 'user'}`}
+						src={resolveAvatar(
+							comment.user?.avatar || comment.author?.avatar,
+							comment.user?.username || comment.author?.username || 'user'
+						)}
 						alt={comment.user?.username || comment.author?.username || 'User'}
 						class="mt-0.5 h-7 w-7 shrink-0 rounded-full border border-[var(--border)] object-cover"
 					/>

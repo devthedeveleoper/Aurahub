@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { fetchApi } from '#lib/postbox';
+	import { resolveAvatar } from '#lib/avatar';
 	import VideoThumbnail from '#lib/components/StampFrame.svelte';
 	import WatchLaterButton from '#lib/components/BookmarkPin.svelte';
 	import { Trash2 } from 'lucide-svelte';
@@ -119,7 +120,7 @@
 			{#each historyQuery.data as item}
 				{@const video = item.video || item}
 				{@const uname = video.uploader?.username || video.uploader_username || 'Unknown'}
-				{@const avatar = video.uploader?.avatar || video.uploader_avatar || `https://api.dicebear.com/7.x/identicon/svg?seed=${encodeURIComponent(uname)}`}
+				{@const avatar = resolveAvatar(video.uploader?.avatar || video.uploader_avatar, uname)}
 				<a
 					href={`/watch/${video.fileId || video.id}`}
 					class="group relative flex min-w-0 flex-col gap-3 rounded-[6px] sm:flex-row"

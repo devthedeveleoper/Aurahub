@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { fetchApi } from '#lib/postbox';
+	import { resolveAvatar } from '#lib/avatar';
 	import VideoThumbnail from '#lib/components/StampFrame.svelte';
 	import WatchLaterButton from '#lib/components/BookmarkPin.svelte';
 	import { createQuery, useQueryClient } from '@tanstack/svelte-query';
@@ -141,9 +142,7 @@
 						</p>
 						<div class="mt-1 flex items-center gap-2 text-xs text-[var(--text-2)]">
 							<img
-								src={video.uploader?.avatar ||
-									video.uploader_avatar ||
-									`https://api.dicebear.com/7.x/identicon/svg?seed=${encodeURIComponent(uname)}`}
+								src={resolveAvatar(video.uploader?.avatar || video.uploader_avatar, uname)}
 								alt={uname}
 								class="h-5 w-5 rounded-full object-cover"
 							/>

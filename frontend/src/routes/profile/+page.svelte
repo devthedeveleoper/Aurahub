@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { getResident } from '#lib/resident.svelte';
 	import { fetchApi } from '#lib/postbox';
+	import { resolveAvatar } from '#lib/avatar';
 	import { Image as ImageIcon, Shield, User, CheckCircle2, XCircle, Loader2 } from 'lucide-svelte';
 	import { Button } from '#lib/components/ui/button';
 	import { Input } from '#lib/components/ui/input';
@@ -295,7 +296,7 @@
 				<div class="flex items-center gap-4 border-t border-[var(--border)] px-4 py-3">
 					<div class="group relative shrink-0">
 						<img
-							src={avatar || `https://api.dicebear.com/7.x/identicon/svg?seed=${username}`}
+							src={resolveAvatar(avatar, username)}
 							alt={username || 'Profile picture'}
 							class="h-14 w-14 rounded-full border border-[var(--border)] object-cover"
 						/>

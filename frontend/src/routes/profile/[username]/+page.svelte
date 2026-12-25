@@ -2,6 +2,7 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { fetchApi } from '#lib/postbox';
+	import { resolveAvatar } from '#lib/avatar';
 	import { infiniteScroll } from '#lib/actions';
 	import { getResident } from '#lib/resident.svelte';
 	import VideoThumbnail from '#lib/components/StampFrame.svelte';
@@ -171,8 +172,7 @@
 		<div class="flex flex-col gap-4 border-b border-[var(--border)] pb-5 sm:flex-row sm:items-center sm:justify-between">
 			<div class="flex items-start gap-4 min-w-0">
 				<img
-					src={firstPage.user.avatar ||
-						`https://api.dicebear.com/7.x/identicon/svg?seed=${firstPage.user.username}`}
+					src={resolveAvatar(firstPage.user.avatar, firstPage.user.username)}
 					alt={firstPage.user.username}
 					class="h-16 w-16 shrink-0 rounded-full border border-[var(--border)] object-cover sm:h-20 sm:w-20"
 				/>

@@ -3,6 +3,7 @@
 	import type { Snapshot } from './$types';
 	import { getResident } from '#lib/resident.svelte';
 	import { fetchApi } from '#lib/postbox';
+	import { resolveAvatar } from '#lib/avatar';
 	import { infiniteScroll } from '#lib/actions';
 
 	const userState = getResident();
@@ -1090,7 +1091,7 @@
 											<td class="p-3.5 whitespace-nowrap">
 												<div class="flex items-center gap-2">
 													<img
-														src={v.uploader?.avatar || `https://api.dicebear.com/7.x/identicon/svg?seed=${v.uploader?.username}`}
+														src={resolveAvatar(v.uploader?.avatar, v.uploader?.username)}
 														alt=""
 														class="h-6 w-6 rounded-full object-cover bg-muted"
 													/>
@@ -1267,7 +1268,7 @@
 											<td class="p-3.5 whitespace-nowrap">
 												<div class="flex items-center gap-2.5">
 													<img
-														src={u.avatar || `https://api.dicebear.com/7.x/identicon/svg?seed=${u.username}`}
+														src={resolveAvatar(u.avatar, u.username)}
 														alt=""
 														class="h-7 w-7 rounded-full object-cover bg-muted"
 													/>

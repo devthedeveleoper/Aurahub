@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { fetchApi } from '#lib/postbox';
+	import { resolveAvatar } from '#lib/avatar';
 	import { infiniteScroll } from '#lib/actions';
 	import VideoThumbnail from '#lib/components/StampFrame.svelte';
 	import WatchLaterButton from '#lib/components/BookmarkPin.svelte';
@@ -106,7 +107,7 @@
 		<div class="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
 			{#each subscriptionVideos as video (video.id || video.fileId)}
 				{@const uname = video.uploader?.username || video.uploader_username || 'Unknown'}
-				{@const avatar = video.uploader?.avatar || video.uploader_avatar || `https://api.dicebear.com/7.x/identicon/svg?seed=${encodeURIComponent(uname)}`}
+				{@const avatar = resolveAvatar(video.uploader?.avatar || video.uploader_avatar, uname)}
 				<a href={`/watch/${video.fileId || video.id}`} class="group flex min-w-0 flex-col gap-2 rounded-[6px]">
 					<VideoThumbnail {video} class="aspect-video w-full">
 						<WatchLaterButton videoId={video.id} />

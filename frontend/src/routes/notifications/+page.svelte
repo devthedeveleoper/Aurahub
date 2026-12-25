@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { fetchApi } from '#lib/postbox';
+	import { resolveAvatar } from '#lib/avatar';
 	import { getResident } from '#lib/resident.svelte';
 	import { createQuery, createMutation, useQueryClient } from '@tanstack/svelte-query';
 
@@ -175,8 +176,7 @@
 					class="group flex cursor-pointer items-start gap-3 py-3 transition-colors duration-150 hover:bg-[var(--surface)]/60 {n.isRead ? '' : 'bg-[var(--surface)]/40'}"
 				>
 					<img
-						src={n.sender?.avatar ||
-							`https://api.dicebear.com/7.x/identicon/svg?seed=${n.sender?.username || 'user'}`}
+						src={resolveAvatar(n.sender?.avatar, n.sender?.username || 'user')}
 						alt={n.sender?.username || 'User'}
 						class="mt-0.5 h-8 w-8 shrink-0 rounded-full border border-[var(--border)] object-cover"
 					/>

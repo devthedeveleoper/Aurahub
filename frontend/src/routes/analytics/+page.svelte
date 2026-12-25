@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { fetchApi } from '#lib/postbox';
+	import { resolveAvatar } from '#lib/avatar';
 	import { getResident } from '#lib/resident.svelte';
 	import VideoThumbnail from '#lib/components/StampFrame.svelte';
 
@@ -195,8 +196,7 @@
 			{#if userState.user}
 				<div class="relative">
 					<img
-						src={userState.user.avatar ||
-							`https://api.dicebear.com/7.x/identicon/svg?seed=${userState.user.username}`}
+						src={resolveAvatar(userState.user.avatar, userState.user.username)}
 						alt={userState.user.username}
 						class="h-14 w-14 rounded-[6px] border-2 border-primary/20 object-cover sm:h-16 sm:w-16"
 					/>

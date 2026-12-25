@@ -3,6 +3,7 @@
 	import { goto, afterNavigate, pushState } from '$app/navigation';
 	import { onMount, onDestroy } from 'svelte';
 	import { fetchApi } from '#lib/postbox';
+	import { resolveAvatar } from '#lib/avatar';
 	import { getResident } from '#lib/resident.svelte';
 	import { getContentMode } from '#lib/gatekeeper.svelte';
 	import { getMiniPlayer } from '#lib/player.svelte';
@@ -432,8 +433,10 @@
 						<div class="flex items-center gap-3 min-w-0">
 							<a href={`/profile/${videoQuery.data.uploader.username}`} class="shrink-0">
 								<img
-									src={videoQuery.data.uploader.avatar ||
-										`https://api.dicebear.com/7.x/identicon/svg?seed=${videoQuery.data.uploader.username}`}
+									src={resolveAvatar(
+										videoQuery.data.uploader.avatar,
+										videoQuery.data.uploader.username
+									)}
 									alt={videoQuery.data.uploader.username}
 									class="h-9 w-9 rounded-full border border-[var(--border)] object-cover"
 								/>

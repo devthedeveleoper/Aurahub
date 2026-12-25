@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { fetchApi } from '#lib/postbox';
+	import { resolveAvatar } from '#lib/avatar';
+	import { getFallbackThumbnailUrl } from '#lib/postcards';
 	import VideoThumbnail from '#lib/components/StampFrame.svelte';
 	import { Trash2, Edit2, Check, X, Play, Share2, Globe, Lock } from 'lucide-svelte';
 	import { getResident } from '#lib/resident.svelte';
@@ -162,7 +164,11 @@
 					{#if playlistQuery.data.videos && playlistQuery.data.videos.length > 0}
 						<img
 							src={playlistQuery.data.videos[0].thumbnailUrl ||
-								`https://api.dicebear.com/7.x/identicon/svg?seed=${playlistQuery.data.videos[0].title}`}
+								getFallbackThumbnailUrl(
+									playlistQuery.data.videos[0].fileId || playlistQuery.data.videos[0].id,
+									playlistQuery.data.videos[0].title,
+									playlistQuery.data.videos[0].category
+								)}
 							alt={playlistQuery.data.title}
 							class="h-full w-full object-cover"
 						/>
@@ -279,7 +285,7 @@
 					<div class="divide-y divide-[var(--border)] border-t border-[var(--border)]">
 						{#each playlistQuery.data.videos as video, i (video.id || video.fileId)}
 							{@const uname = video.uploader?.username || video.uploader_username || 'Unknown'}
-							{@const avatar = video.uploader?.avatar || video.uploader_avatar || `https://api.dicebear.com/7.x/identicon/svg?seed=${encodeURIComponent(uname)}`}
+							{@const avatar = resolveAvatar(video.uploader?.avatar || video.uploader_avatar, uname)}
 							<div class="group flex min-w-0 items-center gap-3 py-3">
 								<span class="w-5 shrink-0 text-center text-xs tabular-nums text-[var(--text-2)]">{i + 1}</span>
 								<a

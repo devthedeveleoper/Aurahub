@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { fetchApi } from '#lib/postbox';
+	import { resolveAvatar } from '#lib/avatar';
 	import VideoThumbnail from '#lib/components/StampFrame.svelte';
 	import { Search, Film, User as UserIcon, ArrowRight } from 'lucide-svelte';
 
@@ -217,7 +218,7 @@
 							}}
 						>
 							<img
-								src={user.avatar || `https://api.dicebear.com/7.x/identicon/svg?seed=${user.username}`}
+								src={resolveAvatar(user.avatar, user.username)}
 								alt={user.username}
 								class="h-7 w-7 shrink-0 rounded-full bg-[var(--surface)] object-cover"
 							/>
