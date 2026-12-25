@@ -146,6 +146,12 @@
 		font-family: var(--font-sans);
 	}
 
+	/* Subtle cross-fade view transitions under 200ms */
+	::view-transition-old(root),
+	::view-transition-new(root) {
+		animation-duration: 150ms;
+	}
+
 	/* Motion under 200ms and respects reduced motion */
 	@media (prefers-reduced-motion: reduce) {
 		*,

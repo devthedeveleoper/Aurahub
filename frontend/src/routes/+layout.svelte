@@ -1,6 +1,7 @@
 <script lang="ts">
 	import '../app.css';
 	import { onMount, onDestroy } from 'svelte';
+	import { goto, pushState, onNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import {
 		Sun,
@@ -24,20 +25,33 @@
 		Bookmark,
 		ShieldCheck
 	} from 'lucide-svelte';
-	import { fetchApi, setAuthToken } from '#lib/api';
-	import { userState, setUser, clearUser } from '#lib/user.svelte';
-	import { contentModeState, initContentMode, toggleContentMode, setContentMode } from '#lib/consent.svelte';
-	import NotificationBell from '#lib/components/NotificationBell.svelte';
-	import SearchAutocomplete from '#lib/components/SearchAutocomplete.svelte';
-	import AdultConsentModal from '#lib/components/AdultConsentModal.svelte';
+	import { fetchApi, setAuthToken } from '#lib/postbox';
+	import { ResidentState, setResident } from '#lib/resident.svelte';
+	import { ContentModeState, setContentModeCtx } from '#lib/gatekeeper.svelte';
+	import { MiniPlayerState, setMiniPlayer } from '#lib/player.svelte';
+	import NotificationBell from '#lib/components/ChimeBell.svelte';
+	import SearchAutocomplete from '#lib/components/SniffBar.svelte';
+	import AdultConsentModal from '#lib/components/VelvetCurtain.svelte';
+	import MiniPlayerHost from '#lib/components/MiniPlayerHost.svelte';
 
 	import { QueryClient, QueryClientProvider } from '@tanstack/svelte-query';
 
 	let { children } = $props();
+	const userState = setResident(new ResidentState());
+	const contentModeState = setContentModeCtx(new ContentModeState());
+	const miniPlayer = setMiniPlayer(new MiniPlayerState());
 	let isDark = $state(true);
 	let isSidebarOpen = $state(false);
 	let isSidebarCollapsed = $state(false);
-	let isConsentModalOpen = $state(false);
+	let isConsentModalOpen = $derived(!!page.state.showConsentModal);
+
+	function openConsentModal() {
+		pushState('', { ...page.state, showConsentModal: true });
+	}
+
+	function closeConsentModal() {
+		if (page.state.showConsentModal) history.back();
+	}
 
 	let isMobileSearchOpen = $state(false);
 	let currentPath = $derived(page.url.pathname);
@@ -97,21 +111,30 @@
 			document.documentElement.classList.remove('dark');
 		}
 
-		initContentMode();
+		contentModeState.init();
+
+		const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } })
+			.connection;
+		if (conn?.saveData || conn?.effectiveType === 'slow-2g' || conn?.effectiveType === '2g') {
+			document.body.dataset.sveltekitPreloadData = 'off';
+		} else if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+			document.body.dataset.sveltekitPreloadData = 'hover';
+		}
+
 		fetchSystemStatus();
 		statusInterval = setInterval(fetchSystemStatus, 15000);
 
 		try {
 			const data = await fetchApi('/auth/me');
-			setUser(data);
+			userState.setUser(data);
 			if (!data?.showAdultContent && contentModeState.isAdult) {
-				setContentMode(false);
+				contentModeState.setMode(false);
 			}
 		} catch {
 			setAuthToken(null);
-			clearUser();
+			userState.clearUser();
 			if (contentModeState.isAdult) {
-				setContentMode(false);
+				contentModeState.setMode(false);
 			}
 		}
 	});
@@ -120,13 +143,24 @@
 		if (statusInterval) clearInterval(statusInterval);
 	});
 
-	$effect(() => {
-		if (userState.isLoaded) {
-			const canUseAdult = !!userState.user?.showAdultContent;
-			if (!canUseAdult && contentModeState.isAdult) {
-				setContentMode(false);
-			}
+	onNavigate((navigation) => {
+		if (navigation.to?.url.pathname.startsWith('/shorts') && miniPlayer.track) {
+			miniPlayer.close();
 		}
+		if (
+			typeof document === 'undefined' ||
+			!document.startViewTransition ||
+			window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+			navigation.from?.url.pathname === navigation.to?.url.pathname
+		) {
+			return;
+		}
+		return new Promise((resolve) => {
+			document.startViewTransition(async () => {
+				resolve();
+				await navigation.complete;
+			});
+		});
 	});
 
 	function toggleTheme() {
@@ -141,14 +175,15 @@
 	}
 
 	function handleToggleContentMode() {
-		toggleContentMode(() => {
-			isConsentModalOpen = true;
-		});
+		contentModeState.toggle(openConsentModal);
+		if (!contentModeState.isAdult && miniPlayer.track?.isAdult) {
+			miniPlayer.close();
+		}
 		queryClient.invalidateQueries();
 	}
 
 	function onConsentConfirmed() {
-		setContentMode(true);
+		contentModeState.setMode(true);
 		queryClient.invalidateQueries();
 	}
 
@@ -161,13 +196,19 @@
 
 	async function handleLogout() {
 		try {
-			await fetchApi('/auth/logout', { method: 'POST' });
+			await Promise.allSettled([
+				fetchApi('/auth/logout', { method: 'POST' }),
+				fetch('/login?/logout', { method: 'POST', body: new FormData() })
+			]);
 		} catch (err) {
 			console.error(err);
 		} finally {
 			setAuthToken(null);
-			clearUser();
-			window.location.href = '/login';
+			userState.clearUser();
+			miniPlayer.close();
+			if (contentModeState.isAdult) contentModeState.setMode(false);
+			queryClient.clear();
+			await goto('/login', { invalidateAll: true });
 		}
 	}
 
@@ -214,7 +255,7 @@
 		{/if}
 
 		<!-- Top bar: search is the widest element -->
-		<header class="sticky top-0 z-50 h-14 w-full border-b border-[var(--border)] bg-[var(--bg)]">
+		<header class="sticky top-0 z-50 h-14 w-full border-b border-[var(--border)] bg-[var(--bg)] [view-transition-name:site-header]">
 			<div class="flex h-full items-center gap-2 px-3 sm:gap-3 sm:px-4">
 				{#if isMobileSearchOpen}
 					<div class="flex w-full items-center gap-2 md:hidden">
@@ -282,6 +323,7 @@
 						{#if userState.isLoaded && userState.user}
 							<a
 								href="/upload"
+								data-sveltekit-preload-data="off"
 								class="hidden h-8 items-center gap-1.5 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-2.5 text-xs font-medium whitespace-nowrap text-[var(--text)] transition-colors duration-150 hover:bg-[var(--hover)] sm:inline-flex"
 							>
 								<Plus class="h-3.5 w-3.5" />
@@ -390,7 +432,7 @@
 						<Home class={iconClass('/')} />
 						<span class={isSidebarCollapsed ? 'lg:hidden' : ''}>Home</span>
 					</a>
-					<a href="/shorts" onclick={() => (isSidebarOpen = false)} class={navLinkClass('/shorts')} title="Shorts" aria-current={isActive('/shorts') ? 'page' : undefined}>
+					<a href="/shorts" data-sveltekit-preload-data="off" onclick={() => (isSidebarOpen = false)} class={navLinkClass('/shorts')} title="Shorts" aria-current={isActive('/shorts') ? 'page' : undefined}>
 						<Smartphone class={iconClass('/shorts')} />
 						<span class={isSidebarCollapsed ? 'lg:hidden' : ''}>Shorts</span>
 					</a>
@@ -424,11 +466,11 @@
 						<div class="my-2 h-px w-full bg-[var(--border)]"></div>
 						<div class="px-2.5 pt-1 pb-0.5 text-xs font-medium text-[var(--text-2)] {isSidebarCollapsed ? 'lg:hidden' : ''}">Creator</div>
 
-						<a href="/dashboard" onclick={() => (isSidebarOpen = false)} class={navLinkClass('/dashboard')} title="Dashboard" aria-current={isActive('/dashboard') ? 'page' : undefined}>
+						<a href="/dashboard" data-sveltekit-preload-data="off" onclick={() => (isSidebarOpen = false)} class={navLinkClass('/dashboard')} title="Dashboard" aria-current={isActive('/dashboard') ? 'page' : undefined}>
 							<Video class={iconClass('/dashboard')} />
 							<span class={isSidebarCollapsed ? 'lg:hidden' : ''}>Dashboard</span>
 						</a>
-						<a href="/analytics" onclick={() => (isSidebarOpen = false)} class={navLinkClass('/analytics')} title="Analytics" aria-current={isActive('/analytics') ? 'page' : undefined}>
+						<a href="/analytics" data-sveltekit-preload-data="off" onclick={() => (isSidebarOpen = false)} class={navLinkClass('/analytics')} title="Analytics" aria-current={isActive('/analytics') ? 'page' : undefined}>
 							<BarChart2 class={iconClass('/analytics')} />
 							<span class={isSidebarCollapsed ? 'lg:hidden' : ''}>Analytics</span>
 						</a>
@@ -440,7 +482,7 @@
 
 					{#if userState.isLoaded && userState.user?.isAdmin}
 						<div class="my-2 h-px w-full bg-[var(--border)]"></div>
-						<a href="/admin" onclick={() => (isSidebarOpen = false)} class={navLinkClass('/admin')} title="Admin" aria-current={isActive('/admin') ? 'page' : undefined}>
+						<a href="/admin" data-sveltekit-preload-data="off" onclick={() => (isSidebarOpen = false)} class={navLinkClass('/admin')} title="Admin" aria-current={isActive('/admin') ? 'page' : undefined}>
 							<Shield class={iconClass('/admin')} />
 							<span class={isSidebarCollapsed ? 'lg:hidden' : ''}>Admin</span>
 						</a>
@@ -465,12 +507,12 @@
 				<Home class="h-[18px] w-[18px]" />
 				<span>Home</span>
 			</a>
-			<a href="/shorts" class="flex flex-col items-center gap-0.5 px-2 py-1 {isActive('/shorts') ? 'font-medium text-[var(--accent)]' : 'text-[var(--text-2)]'}">
+			<a href="/shorts" data-sveltekit-preload-data="off" class="flex flex-col items-center gap-0.5 px-2 py-1 {isActive('/shorts') ? 'font-medium text-[var(--accent)]' : 'text-[var(--text-2)]'}">
 				<Smartphone class="h-[18px] w-[18px]" />
 				<span>Shorts</span>
 			</a>
 			{#if userState.isLoaded && userState.user}
-				<a href="/upload" class="flex flex-col items-center gap-0.5 px-2 py-1 {isActive('/upload') ? 'font-medium text-[var(--accent)]' : 'text-[var(--text-2)]'}">
+				<a href="/upload" data-sveltekit-preload-data="off" class="flex flex-col items-center gap-0.5 px-2 py-1 {isActive('/upload') ? 'font-medium text-[var(--accent)]' : 'text-[var(--text-2)]'}">
 					<Plus class="h-[18px] w-[18px]" />
 					<span>Upload</span>
 				</a>
@@ -498,5 +540,9 @@
 		</nav>
 	</div>
 
-	<AdultConsentModal bind:isOpen={isConsentModalOpen} onConsent={onConsentConfirmed} />
+	<MiniPlayerHost />
+	<AdultConsentModal
+		bind:isOpen={() => isConsentModalOpen, (open) => { if (!open) closeConsentModal(); }}
+		onConsent={onConsentConfirmed}
+	/>
 </QueryClientProvider>
