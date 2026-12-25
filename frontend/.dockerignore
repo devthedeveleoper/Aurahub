@@ -6,3 +6,5 @@ dist
 .env.*
 .git
 .github
+.wrangler
+.cloudflare

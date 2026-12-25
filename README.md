@@ -84,7 +84,7 @@ graph TD
 
 | Layer | Technology |
 | --- | --- |
-| Frontend | SvelteKit (Svelte 5 runes), TypeScript, Tailwind CSS v4, TanStack Query, Lucide Svelte, `adapter-node` |
+| Frontend | SvelteKit (Svelte 5 runes), TypeScript, Tailwind CSS v4, TanStack Query, Lucide Svelte, `@sveltejs/adapter-cloudflare` |
 | Backend | Rust (edition 2024), Axum 0.8, Tokio, `sqlx` (PostgreSQL), `redis` (Valkey), `krafka` (pure-Rust Kafka), `mongodb` 3.11, `reqwest`, `jsonwebtoken`, `bcrypt` |
 | Data & Infra | PostgreSQL, Valkey/Redis, Apache Kafka, OpenSearch, optional MongoDB (e.g. managed cloud services like Aiven) |
 | External Media | Aura Worker / Streamtape (video hosting & streaming), FreeImage.host (image uploads) |
@@ -204,17 +204,22 @@ Aurahub/
     └── src/
         ├── app.html / app.css      # Instrument Sans font & light/dark tokens
         ├── env.ts                  # PUBLIC_API_URL definition
-        ├── lib/components/         # VideoThumbnail, WatchSidebar, WatchComments, SearchAutocomplete, NotificationBell, modals, UI primitives
+        ├── lib/
+        │   ├── postbox.ts          # API client + Bearer token fallback
+        │   ├── resident.svelte.ts  # Signed-in user state
+        │   ├── gatekeeper.svelte.ts # 18+ consent state
+        │   ├── postcards.ts        # Inline SVG fallback thumbnails
+        │   └── components/         # StampFrame, UpNextRail, ChatterBox, SniffBar, ChimeBell, TinkerBench, PocketShelf, BundleCrate, VelvetCurtain, BookmarkPin, DaylightSwitch, UI primitives
         └── routes/                 # Home, watch, search, shorts, subscriptions, history, watch-later, my-playlists, playlist/[id], notifications, profile, profile/[username], login, signup, upload, dashboard, analytics, admin
 ```
 
 ---
 
 ## Deployment Notes
-- **Frontend (Node / Render Web Service):** Built with `@sveltejs/adapter-node` (`build/` served via `node build`).
+- **Frontend (Cloudflare Pages / Workers):** Built with `@sveltejs/adapter-cloudflare`.
   - Root Directory: `frontend`
   - Build Command: `npm install && npm run build`
-  - Start Command: `npm start`
   - Env var: `PUBLIC_API_URL=https://your-backend.onrender.com/api`
+  - Add your Cloudflare URL to `FRONTEND_ORIGINS` on the backend.
 - **Backend:** Render using [backend/Dockerfile](backend/Dockerfile) or native Rust (`cargo build --release --locked` → `./target/release/aurahub-backend`).
 - **Kafka consumer groups:** Existing groups use `GroupProtocol::Classic` for compatibility (one-time KIP-1274 deprecation warning is expected).
