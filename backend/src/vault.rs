@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use redis::AsyncCommands;
 use redis::aio::ConnectionManager;
-use sqlx::PgPool;
+use sqlx::{Connection, PgConnection, PgPool};
 use sqlx::postgres::PgPoolOptions;
 use tracing::info;
 use uuid::Uuid;
@@ -12,10 +12,15 @@ use uuid::Uuid;
 const SCHEMA_SQL: &str = include_str!("../schema.sql");
 
 pub async fn connect_postgres(database_url: &str) -> Result<PgPool, sqlx::Error> {
+    // Run a single direct connection check first so DNS/TLS/auth errors surface
+    // immediately instead of being masked by SQLx's `pool timed out`.
+    let probe = PgConnection::connect(database_url).await?;
+    let _ = probe.close().await;
+
     let pool = PgPoolOptions::new()
-        .max_connections(25)
-        .min_connections(2)
-        .acquire_timeout(Duration::from_secs(10))
+        .max_connections(10)
+        .min_connections(1)
+        .acquire_timeout(Duration::from_secs(30))
         .idle_timeout(Duration::from_secs(300))
         .max_lifetime(Duration::from_secs(300))
         .connect(database_url)
