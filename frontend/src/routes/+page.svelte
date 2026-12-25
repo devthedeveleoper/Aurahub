@@ -1,22 +1,19 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import type { Snapshot } from './$types';
-	import { page } from '$app/state';
-	import { goto } from '$app/navigation';
 	import { fetchApi } from '#lib/postbox';
 	import { getContentMode } from '#lib/gatekeeper.svelte';
+	import { infiniteScroll } from '#lib/actions';
 	import VideoThumbnail from '#lib/components/StampFrame.svelte';
 
 	const contentModeState = getContentMode();
 	import WatchLaterButton from '#lib/components/BookmarkPin.svelte';
-	import { RotateCw } from 'lucide-svelte';
-	import { createQuery, useQueryClient } from '@tanstack/svelte-query';
+	import { Loader2, RotateCw } from 'lucide-svelte';
+	import { createInfiniteQuery, useQueryClient } from '@tanstack/svelte-query';
 	import { Skeleton } from '#lib/components/ui/skeleton';
 	import { Button } from '#lib/components/ui/button';
 
 	const queryClient = useQueryClient();
-
-	let currentPage = $derived(Number(page.url.searchParams.get('page')) || 1);
 	const limit = 16;
 
 	function generateSeed(): string {
@@ -45,41 +42,24 @@
 	function refreshFeed() {
 		feedSeed = generateSeed();
 		queryClient.invalidateQueries({ queryKey: ['videos'] });
-		if (currentPage !== 1) {
-			goToPage(1);
-		}
+		if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
 	}
 
-	let query = createQuery(
+	let query = createInfiniteQuery(
 		() => ({
-			queryKey: ['videos', currentPage, limit, contentModeState.isAdult, feedSeed],
-			queryFn: async () => {
+			queryKey: ['videos', limit, contentModeState.isAdult, feedSeed],
+			queryFn: async ({ pageParam = 1 }) => {
 				const seedParam = feedSeed ? `&seed=${feedSeed}` : '';
 				return await fetchApi(
-					`/videos?type=standard&page=${currentPage}&limit=${limit}&sort=recommended${seedParam}`
+					`/videos?type=standard&page=${pageParam}&limit=${limit}&sort=recommended${seedParam}`
 				);
-			}
+			},
+			getNextPageParam: (lastPage: any) =>
+				lastPage.currentPage < lastPage.totalPages ? lastPage.currentPage + 1 : undefined,
+			initialPageParam: 1
 		}),
 		() => queryClient
 	);
-
-	function goToPage(p: number) {
-		const totalPages = query.data?.totalPages || 1;
-		if (p < 1 || p > totalPages) return;
-		const url = new URL(page.url.toString());
-		url.searchParams.set('page', p.toString());
-		goto(url.toString());
-	}
-
-	function getVisiblePages(current: number, total: number) {
-		let start = Math.max(1, current - 2);
-		let end = Math.min(total, current + 2);
-		if (current <= 3) end = Math.min(total, 5);
-		if (current >= total - 2) start = Math.max(1, total - 4);
-		const pages = [];
-		for (let i = start; i <= end; i++) pages.push(i);
-		return pages;
-	}
 
 	function formatTimeAgo(dateString: string) {
 		if (!dateString) return '';
@@ -112,7 +92,20 @@
 		return `${m}:${s.toString().padStart(2, '0')}`;
 	}
 
-	let standardVideos = $derived((query.data?.videos || []).filter((v: any) => !v.isShort));
+	let standardVideos = $derived.by(() => {
+		const seen = new Set<string>();
+		const list: any[] = [];
+		for (const p of query.data?.pages || []) {
+			for (const v of p?.videos || []) {
+				if (v.isShort) continue;
+				const key = String(v.id || v.fileId);
+				if (!key || seen.has(key)) continue;
+				seen.add(key);
+				list.push(v);
+			}
+		}
+		return list;
+	});
 </script>
 
 <svelte:head>
@@ -215,40 +208,26 @@
 			{/each}
 		</div>
 
-		{#if (query.data?.totalPages || 1) > 1}
-			<div class="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] pt-4 text-xs text-[var(--text-2)]">
-				<span class="tabular-nums">
-					Page {currentPage} of {query.data.totalPages}
-				</span>
-				<nav class="flex items-center gap-1" aria-label="Pagination">
-					<Button
-						variant="outline"
-						size="sm"
-						disabled={currentPage === 1}
-						onclick={() => goToPage(currentPage - 1)}
-					>
-						Previous
-					</Button>
-					{#each getVisiblePages(currentPage, query.data.totalPages) as p}
-						<Button
-							variant={currentPage === p ? 'default' : 'outline'}
-							size="sm"
-							onclick={() => goToPage(p)}
-							class="min-w-8 px-2 tabular-nums"
-						>
-							{p}
-						</Button>
-					{/each}
-					<Button
-						variant="outline"
-						size="sm"
-						disabled={currentPage === query.data.totalPages}
-						onclick={() => goToPage(currentPage + 1)}
-					>
-						Next
-					</Button>
-				</nav>
+		{#if query.hasNextPage}
+			<div
+				use:infiniteScroll={() => {
+					if (query.hasNextPage && !query.isFetchingNextPage) {
+						query.fetchNextPage();
+					}
+				}}
+				class="mt-6 flex items-center justify-center py-4 text-xs text-[var(--text-2)]"
+			>
+				{#if query.isFetchingNextPage}
+					<span class="inline-flex items-center gap-2">
+						<Loader2 class="h-4 w-4 animate-spin" />
+						Loading more videos
+					</span>
+				{/if}
 			</div>
+		{:else if standardVideos.length > 0}
+			<p class="mt-6 border-t border-[var(--border)] pt-4 text-center text-xs text-[var(--text-2)]">
+				You're all caught up.
+			</p>
 		{/if}
 	{/if}
 </div>

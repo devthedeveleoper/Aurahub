@@ -4,33 +4,27 @@
 	import { page } from '$app/state';
 	import { goto, pushState } from '$app/navigation';
 	import { fetchApi } from '#lib/postbox';
+	import { infiniteScroll } from '#lib/actions';
 	import { getResident } from '#lib/resident.svelte';
 	import VideoThumbnail from '#lib/components/StampFrame.svelte';
 
 	const userState = getResident();
-	import { BarChart, Upload, Trash2, Edit } from 'lucide-svelte';
-	import { createQuery, createMutation, useQueryClient } from '@tanstack/svelte-query';
+	import { BarChart, Upload, Trash2, Edit, Loader2 } from 'lucide-svelte';
+	import { createInfiniteQuery, createMutation, useQueryClient } from '@tanstack/svelte-query';
 	import EditVideoModal from '#lib/components/TinkerBench.svelte';
 	import { Button } from '#lib/components/ui/button';
 	import { Skeleton } from '#lib/components/ui/skeleton';
 
 	const queryClient = useQueryClient();
+	const pageSize = 20;
 
 	let selectedVideos: Set<string> = $state(new Set());
-	let currentPage = $state(1);
-	let pageSize = $state(10);
 
-	export const snapshot: Snapshot<{ currentPage: number; pageSize: number; scrollY: number }> = {
+	export const snapshot: Snapshot<{ scrollY: number }> = {
 		capture: () => ({
-			currentPage,
-			pageSize,
 			scrollY: typeof window !== 'undefined' ? window.scrollY : 0
 		}),
 		restore: (value) => {
-			if (typeof value?.pageSize === 'number' && value.pageSize > 0) pageSize = value.pageSize;
-			if (typeof value?.currentPage === 'number' && value.currentPage >= 1) {
-				currentPage = value.currentPage;
-			}
 			if (typeof value?.scrollY === 'number' && value.scrollY > 0) {
 				tick().then(() => {
 					requestAnimationFrame(() => {
@@ -41,48 +35,52 @@
 		}
 	};
 
-	const dashboardQuery = createQuery(
+	const dashboardQuery = createInfiniteQuery(
 		() => ({
-			queryKey: ['dashboard', currentPage, pageSize],
-			queryFn: async () => {
+			queryKey: ['dashboard', pageSize],
+			queryFn: async ({ pageParam = 1 }) => {
 				if (!userState.user && userState.isLoaded) {
 					goto('/login');
-					return { videos: [], total: 0, totalPages: 1, hasMore: false };
+					return { videos: [], page: 1, total: 0, totalPages: 1, hasMore: false };
 				}
 				const dashRes = await fetchApi(
-					`/creator/dashboard?limit=${pageSize}&page=${currentPage}`
-				).catch(() => ({ videos: [], total: 0, totalPages: 1, hasMore: false }));
+					`/creator/dashboard?limit=${pageSize}&page=${pageParam}`
+				).catch(() => ({ videos: [], page: pageParam, total: 0, totalPages: 1, hasMore: false }));
 				return {
 					videos: dashRes?.videos || [],
+					page: dashRes?.page ?? pageParam,
 					total: dashRes?.total ?? (dashRes?.videos?.length || 0),
 					totalPages: dashRes?.totalPages || 1,
-					hasMore: dashRes?.hasMore || false
+					hasMore: dashRes?.hasMore ?? (dashRes?.page ?? pageParam) < (dashRes?.totalPages || 1)
 				};
-			}
+			},
+			getNextPageParam: (lastPage: any) =>
+				lastPage.hasMore || lastPage.page < lastPage.totalPages ? lastPage.page + 1 : undefined,
+			initialPageParam: 1
 		}),
 		() => queryClient
 	);
 
-	let totalPages = $derived(dashboardQuery.data?.totalPages || 1);
-	let totalVideos = $derived(dashboardQuery.data?.total ?? 0);
+	let dashboardVideos = $derived.by(() => {
+		const seen = new Set<string>();
+		const list: any[] = [];
+		for (const p of dashboardQuery.data?.pages || []) {
+			for (const v of p?.videos || []) {
+				const key = String(v.id || v.fileId);
+				if (!key || seen.has(key)) continue;
+				seen.add(key);
+				list.push(v);
+			}
+		}
+		return list;
+	});
+	let totalVideos = $derived(dashboardQuery.data?.pages?.[0]?.total ?? dashboardVideos.length);
 	let editingVideo = $derived(
 		page.state.editingVideoId
-			? (dashboardQuery.data?.videos?.find((v: any) => v.id === page.state.editingVideoId) ?? null)
+			? (dashboardVideos.find((v: any) => v.id === page.state.editingVideoId) ?? null)
 			: null
 	);
 	let editModalOpen = $derived(!!editingVideo);
-
-	function getPageNumbers(page: number, total: number): (number | '...')[] {
-		if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
-		const pages: (number | '...')[] = [1];
-		if (page > 3) pages.push('...');
-		const start = Math.max(2, page - 1);
-		const end = Math.min(total - 1, page + 1);
-		for (let i = start; i <= end; i++) pages.push(i);
-		if (page < total - 2) pages.push('...');
-		pages.push(total);
-		return pages;
-	}
 
 	const bulkDeleteMutation = createMutation(
 		() => ({
@@ -92,11 +90,7 @@
 					body: JSON.stringify({ videoIds })
 				});
 			},
-			onSuccess: (_data, deletedIds) => {
-				const pageCount = dashboardQuery.data?.videos?.length ?? 0;
-				if (deletedIds.length >= pageCount && currentPage > 1) {
-					currentPage -= 1;
-				}
+			onSuccess: () => {
 				selectedVideos = new Set();
 				queryClient.invalidateQueries({ queryKey: ['dashboard'] });
 			}
@@ -147,27 +141,11 @@
 	}
 
 	function toggleAll() {
-		const videos = dashboardQuery.data?.videos || [];
-		if (selectedVideos.size === videos.length) {
+		if (selectedVideos.size === dashboardVideos.length) {
 			selectedVideos = new Set();
 		} else {
-			selectedVideos = new Set(videos.map((v: any) => v.id));
+			selectedVideos = new Set(dashboardVideos.map((v: any) => v.id));
 		}
-	}
-
-	function changePage(newPage: number) {
-		if (newPage < 1 || newPage > totalPages || newPage === currentPage) return;
-		currentPage = newPage;
-		selectedVideos = new Set(); // Clear selection on page change
-		window.scrollTo({ top: 0, behavior: 'smooth' });
-	}
-
-	function changePageSize(e: Event) {
-		const next = Number((e.target as HTMLSelectElement).value);
-		if (!next || next === pageSize) return;
-		pageSize = next;
-		currentPage = 1;
-		selectedVideos = new Set();
 	}
 
 	function openEditModal(video: any) {
@@ -300,8 +278,8 @@
 										type="checkbox"
 										aria-label="Select all videos on page"
 										class="h-4 w-4 accent-[var(--accent)]"
-										checked={dashboardQuery.data.videos.length > 0 &&
-											selectedVideos.size === dashboardQuery.data.videos.length}
+										checked={dashboardVideos.length > 0 &&
+											selectedVideos.size === dashboardVideos.length}
 										onchange={toggleAll}
 									/>
 								</th>
@@ -314,14 +292,14 @@
 							</tr>
 						</thead>
 						<tbody class="divide-y divide-[var(--border)]">
-							{#if dashboardQuery.data.videos.length === 0}
+							{#if dashboardVideos.length === 0}
 								<tr>
 									<td colspan="7" class="px-4 py-10 text-center text-sm text-[var(--text-2)]">
 										No videos uploaded yet.
 									</td>
 								</tr>
 							{/if}
-							{#each dashboardQuery.data.videos as video (video.id)}
+							{#each dashboardVideos as video (video.id)}
 								<tr class="transition-colors duration-150 hover:bg-[var(--surface)]/50">
 									<td class="px-3 py-2.5 text-center">
 										<input
@@ -387,60 +365,27 @@
 					</table>
 				</div>
 
-				<!-- Pagination Controls -->
-				<div class="flex flex-col gap-3 border-t border-[var(--border)] pt-4 sm:flex-row sm:items-center sm:justify-between">
-					<div class="flex items-center gap-3 text-xs text-[var(--text-2)]">
-						<span class="tabular-nums">
-							Page {currentPage} of {totalPages} ({totalVideos} videos)
-						</span>
-						<select
-							value={pageSize}
-							onchange={changePageSize}
-							aria-label="Videos per page"
-							class="h-8 rounded-[6px] border border-[var(--border)] bg-[var(--bg)] px-2 text-xs text-[var(--text)]"
+				<div class="flex flex-col items-center gap-2 border-t border-[var(--border)] pt-4 text-xs text-[var(--text-2)]">
+					<span class="tabular-nums">
+						Showing {dashboardVideos.length} of {totalVideos} videos
+					</span>
+					{#if dashboardQuery.hasNextPage}
+						<div
+							use:infiniteScroll={() => {
+								if (dashboardQuery.hasNextPage && !dashboardQuery.isFetchingNextPage) {
+									dashboardQuery.fetchNextPage();
+								}
+							}}
+							class="flex items-center justify-center py-2"
 						>
-							<option value={10}>10 / page</option>
-							<option value={20}>20 / page</option>
-							<option value={50}>50 / page</option>
-							<option value={100}>100 / page</option>
-						</select>
-					</div>
-
-					<div class="flex flex-wrap items-center gap-1">
-						<Button
-							variant="outline"
-							size="sm"
-							onclick={() => changePage(currentPage - 1)}
-							disabled={currentPage <= 1 || dashboardQuery.isFetching}
-						>
-							Previous
-						</Button>
-
-						{#each getPageNumbers(currentPage, totalPages) as p}
-							{#if p === '...'}
-								<span class="px-1.5 text-xs text-[var(--text-2)]">…</span>
-							{:else}
-								<Button
-									variant={p === currentPage ? 'default' : 'outline'}
-									size="sm"
-									onclick={() => changePage(p)}
-									disabled={dashboardQuery.isFetching}
-									class="min-w-8 px-2 tabular-nums"
-								>
-									{p}
-								</Button>
+							{#if dashboardQuery.isFetchingNextPage}
+								<span class="inline-flex items-center gap-2">
+									<Loader2 class="h-4 w-4 animate-spin" />
+									Loading more videos
+								</span>
 							{/if}
-						{/each}
-
-						<Button
-							variant="outline"
-							size="sm"
-							onclick={() => changePage(currentPage + 1)}
-							disabled={currentPage >= totalPages || dashboardQuery.isFetching}
-						>
-							Next
-						</Button>
-					</div>
+						</div>
+					{/if}
 				</div>
 			</div>
 		{/if}

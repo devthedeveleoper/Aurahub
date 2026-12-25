@@ -3,9 +3,10 @@
 	import type { Snapshot } from './$types';
 	import { getResident } from '#lib/resident.svelte';
 	import { fetchApi } from '#lib/postbox';
+	import { infiniteScroll } from '#lib/actions';
 
 	const userState = getResident();
-	import { createQuery, useQueryClient } from '@tanstack/svelte-query';
+	import { createQuery, createInfiniteQuery, useQueryClient } from '@tanstack/svelte-query';
 	import {
 		Shield,
 		ShieldCheck,
@@ -88,7 +89,6 @@
 	let videoStatusFilter = $state<string>('all');
 	let videoVisibilityFilter = $state<string>('all');
 	let videoSort = $state<'newest' | 'views' | 'needs_refresh'>('newest');
-	let videoPage = $state(1);
 
 	let videoDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 	let activeVideoSearch = $state('');
@@ -99,26 +99,24 @@
 		if (videoDebounceTimer) clearTimeout(videoDebounceTimer);
 		videoDebounceTimer = setTimeout(() => {
 			activeVideoSearch = val.trim();
-			videoPage = 1;
 		}, 250);
 	}
 
-	const videosQuery = createQuery(
+	const videosQuery = createInfiniteQuery(
 		() => ({
 			queryKey: [
 				'admin',
 				'videos',
-				videoPage,
 				activeVideoSearch,
 				videoAdultFilter,
 				videoStatusFilter,
 				videoVisibilityFilter,
 				videoSort
 			],
-			queryFn: async () => {
+			queryFn: async ({ pageParam = 1 }) => {
 				const params = new URLSearchParams({
-					page: String(videoPage),
-					limit: '15',
+					page: String(pageParam),
+					limit: '20',
 					q: activeVideoSearch,
 					sort: videoSort
 				});
@@ -128,10 +126,28 @@
 
 				return await fetchApi(`/admin/videos?${params.toString()}`);
 			},
+			getNextPageParam: (lastPage: any) =>
+				(lastPage?.page ?? 1) < (lastPage?.totalPages ?? 1) ? (lastPage.page ?? 1) + 1 : undefined,
+			initialPageParam: 1,
 			enabled: !!userState.user?.isAdmin && activeTab === 'videos'
 		}),
 		() => queryClient
 	);
+
+	let adminVideos = $derived.by(() => {
+		const seen = new Set<string>();
+		const list: any[] = [];
+		for (const p of videosQuery.data?.pages || []) {
+			for (const v of p?.videos || []) {
+				const key = String(v.id || v.fileId);
+				if (!key || seen.has(key)) continue;
+				seen.add(key);
+				list.push(v);
+			}
+		}
+		return list;
+	});
+	let adminVideosTotal = $derived(videosQuery.data?.pages?.[0]?.total ?? adminVideos.length);
 
 	// Video moderation action: Toggle isAdult
 	let updatingVideoId = $state<string | null>(null);
@@ -195,7 +211,6 @@
 	// === Tab 3: Users State & Query ===
 	let userSearch = $state('');
 	let activeUserSearch = $state('');
-	let userPage = $state(1);
 	let userDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 
 	function handleUserSearchInput(e: Event) {
@@ -204,25 +219,42 @@
 		if (userDebounceTimer) clearTimeout(userDebounceTimer);
 		userDebounceTimer = setTimeout(() => {
 			activeUserSearch = val.trim();
-			userPage = 1;
 		}, 250);
 	}
 
-	const usersQuery = createQuery(
+	const usersQuery = createInfiniteQuery(
 		() => ({
-			queryKey: ['admin', 'users', userPage, activeUserSearch],
-			queryFn: async () => {
+			queryKey: ['admin', 'users', activeUserSearch],
+			queryFn: async ({ pageParam = 1 }) => {
 				const params = new URLSearchParams({
-					page: String(userPage),
-					limit: '15',
+					page: String(pageParam),
+					limit: '20',
 					q: activeUserSearch
 				});
 				return await fetchApi(`/admin/users?${params.toString()}`);
 			},
+			getNextPageParam: (lastPage: any) =>
+				(lastPage?.page ?? 1) < (lastPage?.totalPages ?? 1) ? (lastPage.page ?? 1) + 1 : undefined,
+			initialPageParam: 1,
 			enabled: !!userState.user?.isAdmin && activeTab === 'users'
 		}),
 		() => queryClient
 	);
+
+	let adminUsers = $derived.by(() => {
+		const seen = new Set<string>();
+		const list: any[] = [];
+		for (const p of usersQuery.data?.pages || []) {
+			for (const u of p?.users || []) {
+				const key = String(u.id);
+				if (!key || seen.has(key)) continue;
+				seen.add(key);
+				list.push(u);
+			}
+		}
+		return list;
+	});
+	let adminUsersTotal = $derived(usersQuery.data?.pages?.[0]?.total ?? adminUsers.length);
 
 	// User role action: Toggle Admin
 	let updatingUserId = $state<string | null>(null);
@@ -566,10 +598,8 @@
 		videoStatusFilter: string;
 		videoVisibilityFilter: string;
 		videoSort: typeof videoSort;
-		videoPage: number;
 		userSearch: string;
 		activeUserSearch: string;
-		userPage: number;
 		scrollY: number;
 	}> = {
 		capture: () => ({
@@ -580,10 +610,8 @@
 			videoStatusFilter,
 			videoVisibilityFilter,
 			videoSort,
-			videoPage,
 			userSearch,
 			activeUserSearch,
-			userPage,
 			scrollY: typeof window !== 'undefined' ? window.scrollY : 0
 		}),
 		restore: (value) => {
@@ -595,10 +623,8 @@
 			videoStatusFilter = value.videoStatusFilter;
 			videoVisibilityFilter = value.videoVisibilityFilter;
 			videoSort = value.videoSort;
-			videoPage = value.videoPage;
 			userSearch = value.userSearch;
 			activeUserSearch = value.activeUserSearch;
-			userPage = value.userPage;
 			if (value.scrollY > 0) {
 				tick().then(() => {
 					requestAnimationFrame(() => {
@@ -967,7 +993,6 @@
 						<!-- Adult Filter -->
 						<select
 							bind:value={videoAdultFilter}
-							onchange={() => (videoPage = 1)}
 							class="rounded-[6px] border border-border bg-background px-3 py-2 text-xs font-semibold focus:outline-none"
 						>
 							<option value="all">All Content</option>
@@ -978,7 +1003,6 @@
 						<!-- Streamtape Status Filter -->
 						<select
 							bind:value={videoStatusFilter}
-							onchange={() => (videoPage = 1)}
 							class="rounded-[6px] border border-border bg-background px-3 py-2 text-xs font-semibold focus:outline-none"
 						>
 							<option value="all">All Stream Status</option>
@@ -990,7 +1014,6 @@
 						<!-- Sort Filter -->
 						<select
 							bind:value={videoSort}
-							onchange={() => (videoPage = 1)}
 							class="rounded-[6px] border border-border bg-background px-3 py-2 text-xs font-semibold focus:outline-none"
 						>
 							<option value="newest">Newest First</option>
@@ -1008,7 +1031,7 @@
 								<Skeleton class="h-16 w-full rounded-[6px]" />
 							{/each}
 						</div>
-					{:else if videosQuery.data?.videos?.length === 0}
+					{:else if adminVideos.length === 0}
 						<div class="py-16 text-center">
 							<Film class="mx-auto mb-3 h-10 w-10 text-muted-foreground opacity-40" />
 							<p class="text-sm font-semibold text-foreground">No videos match your criteria</p>
@@ -1030,7 +1053,7 @@
 									</tr>
 								</thead>
 								<tbody class="divide-y divide-border/60">
-									{#each videosQuery.data.videos as v}
+									{#each adminVideos as v (v.id)}
 										<tr class="transition-colors hover:bg-muted/30">
 											<!-- Video Info -->
 											<td class="p-3.5 min-w-[260px] max-w-[340px]">
@@ -1167,29 +1190,25 @@
 							</table>
 						</div>
 
-						<!-- Pagination Bar -->
-						<div class="flex items-center justify-between border-t p-3 text-xs text-muted-foreground">
-							<span>Showing page {videoPage} of {videosQuery.data.totalPages || 1} ({videosQuery.data.total} total)</span>
-							<div class="flex items-center gap-2">
-								<Button
-									variant="outline"
-									size="sm"
-									disabled={videoPage <= 1}
-									onclick={() => (videoPage = Math.max(1, videoPage - 1))}
-									class="rounded-[6px] text-xs"
+						<div class="flex flex-col items-center gap-2 border-t p-3 text-xs text-muted-foreground">
+							<span>Showing {adminVideos.length} of {adminVideosTotal} videos</span>
+							{#if videosQuery.hasNextPage}
+								<div
+									use:infiniteScroll={() => {
+										if (videosQuery.hasNextPage && !videosQuery.isFetchingNextPage) {
+											videosQuery.fetchNextPage();
+										}
+									}}
+									class="flex items-center justify-center py-2"
 								>
-									Previous
-								</Button>
-								<Button
-									variant="outline"
-									size="sm"
-									disabled={videoPage >= (videosQuery.data.totalPages || 1)}
-									onclick={() => (videoPage = videoPage + 1)}
-									class="rounded-[6px] text-xs"
-								>
-									Next
-								</Button>
-							</div>
+									{#if videosQuery.isFetchingNextPage}
+										<span class="inline-flex items-center gap-2">
+											<Loader2 class="h-4 w-4 animate-spin" />
+											Loading more videos
+										</span>
+									{/if}
+								</div>
+							{/if}
 						</div>
 					{/if}
 				</div>
@@ -1221,7 +1240,7 @@
 								<Skeleton class="h-14 w-full rounded-[6px]" />
 							{/each}
 						</div>
-					{:else if usersQuery.data?.users?.length === 0}
+					{:else if adminUsers.length === 0}
 						<div class="py-16 text-center">
 							<Users class="mx-auto mb-3 h-10 w-10 text-muted-foreground opacity-40" />
 							<p class="text-sm font-semibold text-foreground">No users found</p>
@@ -1242,7 +1261,7 @@
 									</tr>
 								</thead>
 								<tbody class="divide-y divide-border/60">
-									{#each usersQuery.data.users as u}
+									{#each adminUsers as u (u.id)}
 										<tr class="transition-colors hover:bg-muted/30">
 											<!-- User Profile -->
 											<td class="p-3.5 whitespace-nowrap">
@@ -1352,29 +1371,25 @@
 							</table>
 						</div>
 
-						<!-- Pagination Bar -->
-						<div class="flex items-center justify-between border-t p-3 text-xs text-muted-foreground">
-							<span>Page {userPage} of {usersQuery.data.totalPages || 1} ({usersQuery.data.total} users)</span>
-							<div class="flex items-center gap-2">
-								<Button
-									variant="outline"
-									size="sm"
-									disabled={userPage <= 1}
-									onclick={() => (userPage = Math.max(1, userPage - 1))}
-									class="rounded-[6px] text-xs"
+						<div class="flex flex-col items-center gap-2 border-t p-3 text-xs text-muted-foreground">
+							<span>Showing {adminUsers.length} of {adminUsersTotal} users</span>
+							{#if usersQuery.hasNextPage}
+								<div
+									use:infiniteScroll={() => {
+										if (usersQuery.hasNextPage && !usersQuery.isFetchingNextPage) {
+											usersQuery.fetchNextPage();
+										}
+									}}
+									class="flex items-center justify-center py-2"
 								>
-									Previous
-								</Button>
-								<Button
-									variant="outline"
-									size="sm"
-									disabled={userPage >= (usersQuery.data.totalPages || 1)}
-									onclick={() => (userPage = userPage + 1)}
-									class="rounded-[6px] text-xs"
-								>
-									Next
-								</Button>
-							</div>
+									{#if usersQuery.isFetchingNextPage}
+										<span class="inline-flex items-center gap-2">
+											<Loader2 class="h-4 w-4 animate-spin" />
+											Loading more users
+										</span>
+									{/if}
+								</div>
+							{/if}
 						</div>
 					{/if}
 				</div>

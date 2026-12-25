@@ -1,33 +1,42 @@
 <script lang="ts">
-	import { page } from '$app/state';
 	import { fetchApi } from '#lib/postbox';
+	import { infiniteScroll } from '#lib/actions';
 	import VideoThumbnail from '#lib/components/StampFrame.svelte';
 	import WatchLaterButton from '#lib/components/BookmarkPin.svelte';
-	import { createQuery, useQueryClient } from '@tanstack/svelte-query';
+	import { Loader2 } from 'lucide-svelte';
+	import { createInfiniteQuery, useQueryClient } from '@tanstack/svelte-query';
 	import { Skeleton } from '#lib/components/ui/skeleton';
 	import { Button } from '#lib/components/ui/button';
 
 	const queryClient = useQueryClient();
-
-	let currentPage = $derived(Number(page.url.searchParams.get('page')) || 1);
 	const limit = 16;
 
-	const subscriptionsQuery = createQuery(
+	const subscriptionsQuery = createInfiniteQuery(
 		() => ({
-			queryKey: ['subscriptions', currentPage],
-			queryFn: async () => await fetchApi(`/videos/feed/subscriptions?page=${currentPage}&limit=${limit}`)
+			queryKey: ['subscriptions', limit],
+			queryFn: async ({ pageParam = 1 }) =>
+				await fetchApi(`/videos/feed/subscriptions?page=${pageParam}&limit=${limit}`),
+			getNextPageParam: (lastPage: any) =>
+				lastPage.currentPage < lastPage.totalPages ? lastPage.currentPage + 1 : undefined,
+			initialPageParam: 1
 		}),
 		() => queryClient
 	);
 
-	function getVisiblePages(current: number, total: number) {
-		const pages = [];
-		let start = Math.max(1, current - 2);
-		let end = Math.min(total, start + 4);
-		if (end - start + 1 < 5) start = Math.max(1, end - 4);
-		for (let i = start; i <= end; i++) pages.push(i);
-		return pages;
-	}
+	let subscriptionVideos = $derived.by(() => {
+		const seen = new Set<string>();
+		const list: any[] = [];
+		for (const p of subscriptionsQuery.data?.pages || []) {
+			for (const v of p?.videos || []) {
+				if (v.isShort) continue;
+				const key = String(v.id || v.fileId);
+				if (!key || seen.has(key)) continue;
+				seen.add(key);
+				list.push(v);
+			}
+		}
+		return list;
+	});
 
 	function formatTimeAgo(dateString: string) {
 		if (!dateString) return '';
@@ -85,7 +94,7 @@
 				Retry
 			</Button>
 		</div>
-	{:else if !subscriptionsQuery.data?.videos || subscriptionsQuery.data.videos.length === 0}
+	{:else if subscriptionVideos.length === 0}
 		<div class="max-w-lg border-y border-[var(--border)] py-8">
 			<h2 class="text-base font-semibold text-[var(--text)]">No recent uploads</h2>
 			<p class="mt-1 text-sm text-[var(--text-2)]">
@@ -95,7 +104,7 @@
 		</div>
 	{:else}
 		<div class="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-			{#each (subscriptionsQuery.data.videos || []).filter((v: any) => !v.isShort) as video (video.id || video.fileId)}
+			{#each subscriptionVideos as video (video.id || video.fileId)}
 				{@const uname = video.uploader?.username || video.uploader_username || 'Unknown'}
 				{@const avatar = video.uploader?.avatar || video.uploader_avatar || `https://api.dicebear.com/7.x/identicon/svg?seed=${encodeURIComponent(uname)}`}
 				<a href={`/watch/${video.fileId || video.id}`} class="group flex min-w-0 flex-col gap-2 rounded-[6px]">
@@ -126,24 +135,26 @@
 			{/each}
 		</div>
 
-		{#if (subscriptionsQuery.data?.totalPages || 1) > 1}
-			<div class="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] pt-4 text-xs text-[var(--text-2)]">
-				<span class="tabular-nums">Page {currentPage} of {subscriptionsQuery.data.totalPages}</span>
-				<nav class="flex items-center gap-1" aria-label="Pagination">
-					<Button variant="outline" size="sm" disabled={currentPage === 1} href={`/subscriptions?page=${currentPage - 1}`}>Previous</Button>
-					{#each getVisiblePages(currentPage, subscriptionsQuery.data.totalPages) as p}
-						<Button
-							variant={currentPage === p ? 'default' : 'outline'}
-							size="sm"
-							href={`/subscriptions?page=${p}`}
-							class="min-w-8 px-2 tabular-nums"
-						>
-							{p}
-						</Button>
-					{/each}
-					<Button variant="outline" size="sm" disabled={currentPage === subscriptionsQuery.data.totalPages} href={`/subscriptions?page=${currentPage + 1}`}>Next</Button>
-				</nav>
+		{#if subscriptionsQuery.hasNextPage}
+			<div
+				use:infiniteScroll={() => {
+					if (subscriptionsQuery.hasNextPage && !subscriptionsQuery.isFetchingNextPage) {
+						subscriptionsQuery.fetchNextPage();
+					}
+				}}
+				class="mt-6 flex items-center justify-center py-4 text-xs text-[var(--text-2)]"
+			>
+				{#if subscriptionsQuery.isFetchingNextPage}
+					<span class="inline-flex items-center gap-2">
+						<Loader2 class="h-4 w-4 animate-spin" />
+						Loading more videos
+					</span>
+				{/if}
 			</div>
+		{:else if subscriptionVideos.length > 0}
+			<p class="mt-6 border-t border-[var(--border)] pt-4 text-center text-xs text-[var(--text-2)]">
+				You're all caught up.
+			</p>
 		{/if}
 	{/if}
 </div>

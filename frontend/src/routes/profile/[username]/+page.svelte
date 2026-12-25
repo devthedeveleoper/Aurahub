@@ -2,10 +2,11 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { fetchApi } from '#lib/postbox';
+	import { infiniteScroll } from '#lib/actions';
 	import { getResident } from '#lib/resident.svelte';
 	import VideoThumbnail from '#lib/components/StampFrame.svelte';
 	import { Loader2 } from 'lucide-svelte';
-	import { createQuery, createMutation, useQueryClient } from '@tanstack/svelte-query';
+	import { createInfiniteQuery, createMutation, useQueryClient } from '@tanstack/svelte-query';
 	import { Skeleton } from '#lib/components/ui/skeleton';
 	import { Button } from '#lib/components/ui/button';
 	import { getContentMode } from '#lib/gatekeeper.svelte';
@@ -17,41 +18,67 @@
 
 	const queryClient = useQueryClient();
 	let username = $derived(page.params.username);
-	let currentPage = $state(1);
 
-	let profileQuery = createQuery(() => {
-		const matchesSsr =
-			currentPage === 1 &&
-			!contentModeState.isAdult &&
-			data.profile?.user?.username === username;
-		return {
-			queryKey: ['profile', username, currentPage, contentModeState.isAdult],
-			queryFn: async () => await fetchApi(`/users/profile/${username}?page=${currentPage}&limit=12`),
-			initialData: matchesSsr ? data.profile : undefined
-		};
+	let profileQuery = createInfiniteQuery(
+		() => {
+			const matchesSsr =
+				!contentModeState.isAdult && data.profile?.user?.username === username;
+			return {
+				queryKey: ['profile', username, contentModeState.isAdult],
+				queryFn: async ({ pageParam = 1 }) =>
+					await fetchApi(`/users/profile/${username}?page=${pageParam}&limit=12`),
+				getNextPageParam: (lastPage: any) =>
+					lastPage?.hasMore ? (lastPage.currentPage || 1) + 1 : undefined,
+				initialPageParam: 1,
+				initialData: matchesSsr ? { pages: [data.profile], pageParams: [1] } : undefined
+			};
+		},
+		() => queryClient
+	);
+
+	let firstPage = $derived(profileQuery.data?.pages?.[0]);
+	let activeProfile = $derived(firstPage ?? data.profile);
+	let profileVideos = $derived.by(() => {
+		const seen = new Set<string>();
+		const list: any[] = [];
+		for (const p of profileQuery.data?.pages || []) {
+			for (const v of p?.videos || []) {
+				if (v.isShort) continue;
+				const key = String(v.id || v.fileId);
+				if (!key || seen.has(key)) continue;
+				seen.add(key);
+				list.push(v);
+			}
+		}
+		return list;
 	});
 
-	let activeProfile = $derived(profileQuery.data ?? data.profile);
-
-	let isOwnProfile = $derived(userState.user?.id === profileQuery.data?.user?.id);
+	let isOwnProfile = $derived(userState.user?.id === firstPage?.user?.id);
 
 	const subscribeMutation = createMutation(() => ({
 		mutationFn: async (userId: string) =>
 			await fetchApi(`/users/${userId}/subscribe`, { method: 'POST' }),
 		onMutate: async () => {
-			const queryKey = ['profile', username, currentPage, contentModeState.isAdult];
+			const queryKey = ['profile', username, contentModeState.isAdult];
 			await queryClient.cancelQueries({ queryKey });
 			const previous = queryClient.getQueryData(queryKey);
 			queryClient.setQueryData(queryKey, (old: any) => {
-				if (!old?.user) return old;
-				const nextSubscribed = !old.user.isSubscribed;
+				if (!old?.pages?.[0]?.user) return old;
+				const nextSubscribed = !old.pages[0].user.isSubscribed;
+				const updatedFirst = {
+					...old.pages[0],
+					user: {
+						...old.pages[0].user,
+						isSubscribed: nextSubscribed,
+						subscriberCount: Math.max(
+							0,
+							(old.pages[0].user.subscriberCount ?? 0) + (nextSubscribed ? 1 : -1)
+						)
+					}
+				};
 				return {
 					...old,
-					user: {
-						...old.user,
-						isSubscribed: nextSubscribed,
-						subscriberCount: Math.max(0, (old.user.subscriberCount ?? 0) + (nextSubscribed ? 1 : -1))
-					}
+					pages: [updatedFirst, ...old.pages.slice(1)]
 				};
 			});
 			return { previous, queryKey };
@@ -64,19 +91,13 @@
 		onSettled: () => profileQuery.refetch()
 	}));
 
-	function changePage(newPage: number) {
-		if (newPage < 1 || (!profileQuery.data?.hasMore && newPage > currentPage)) return;
-		currentPage = newPage;
-		window.scrollTo({ top: 0, behavior: 'smooth' });
-	}
-
 	function handleSubscribe() {
 		if (!userState.user) {
 			goto('/login');
 			return;
 		}
-		if (profileQuery.data?.user?.id) {
-			subscribeMutation.mutate(profileQuery.data.user.id);
+		if (firstPage?.user?.id) {
+			subscribeMutation.mutate(firstPage.user.id);
 		}
 	}
 
@@ -128,7 +149,7 @@
 			{/each}
 		</div>
 	</div>
-{:else if profileQuery.isError || !profileQuery.data}
+{:else if profileQuery.isError || !firstPage}
 	<div class="max-w-lg border-y border-[var(--border)] py-8" role="alert">
 		<h2 class="text-base font-semibold text-[var(--danger)]">Channel not found</h2>
 		<p class="mt-1 text-sm text-[var(--text-2)]">{profileQuery.error?.message || 'User not found.'}</p>
@@ -136,11 +157,11 @@
 	</div>
 {:else}
 	<div class="space-y-6 pb-8">
-		{#if profileQuery.data.user.banner}
+		{#if firstPage.user.banner}
 			<div class="aspect-[5/1] w-full overflow-hidden rounded-[6px] bg-[var(--surface)]">
 				<img
-					src={profileQuery.data.user.banner}
-					alt={`${profileQuery.data.user.username}'s banner`}
+					src={firstPage.user.banner}
+					alt={`${firstPage.user.username}'s banner`}
 					class="h-full w-full object-cover"
 				/>
 			</div>
@@ -150,21 +171,21 @@
 		<div class="flex flex-col gap-4 border-b border-[var(--border)] pb-5 sm:flex-row sm:items-center sm:justify-between">
 			<div class="flex items-start gap-4 min-w-0">
 				<img
-					src={profileQuery.data.user.avatar ||
-						`https://api.dicebear.com/7.x/identicon/svg?seed=${profileQuery.data.user.username}`}
-					alt={profileQuery.data.user.username}
+					src={firstPage.user.avatar ||
+						`https://api.dicebear.com/7.x/identicon/svg?seed=${firstPage.user.username}`}
+					alt={firstPage.user.username}
 					class="h-16 w-16 shrink-0 rounded-full border border-[var(--border)] object-cover sm:h-20 sm:w-20"
 				/>
 				<div class="min-w-0">
 					<h1 class="truncate text-2xl font-semibold tracking-tight text-[var(--text)]">
-						{profileQuery.data.user.username}
+						{firstPage.user.username}
 					</h1>
 					<p class="mt-0.5 text-xs tabular-nums text-[var(--text-2)]">
-						{profileQuery.data.user.subscriberCount || 0} subscribers · {profileQuery.data.videos?.length || 0} videos
+						{firstPage.user.subscriberCount || 0} subscribers · {profileVideos.length} videos
 					</p>
-					{#if profileQuery.data.user.bio}
+					{#if firstPage.user.bio}
 						<p class="mt-2 max-w-2xl whitespace-pre-line text-sm text-[var(--text-2)]">
-							{profileQuery.data.user.bio}
+							{firstPage.user.bio}
 						</p>
 					{/if}
 				</div>
@@ -175,7 +196,7 @@
 					<Button variant="outline" size="sm" href="/profile">Edit settings</Button>
 				{:else if userState.user}
 					<Button
-						variant={profileQuery.data.user.isSubscribed ? 'secondary' : 'default'}
+						variant={firstPage.user.isSubscribed ? 'secondary' : 'default'}
 						size="sm"
 						disabled={subscribeMutation.isPending}
 						onclick={handleSubscribe}
@@ -183,7 +204,7 @@
 						{#if subscribeMutation.isPending}
 							<Loader2 class="h-3.5 w-3.5 animate-spin" />
 						{/if}
-						{profileQuery.data.user.isSubscribed ? 'Subscribed' : 'Subscribe'}
+						{firstPage.user.isSubscribed ? 'Subscribed' : 'Subscribe'}
 					</Button>
 				{/if}
 			</div>
@@ -194,9 +215,9 @@
 			<h2 class="text-base font-semibold text-[var(--text)]">Videos</h2>
 		</div>
 
-		{#if profileQuery.data.videos && profileQuery.data.videos.length > 0}
+		{#if profileVideos.length > 0}
 			<div class="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-				{#each profileQuery.data.videos.filter((v: any) => !v.isShort) as video (video.id || video.fileId)}
+				{#each profileVideos as video (video.id || video.fileId)}
 					<a href={`/watch/${video.fileId || video.id}`} class="group flex min-w-0 flex-col gap-2 rounded-[6px]">
 						<VideoThumbnail {video} class="aspect-video w-full">
 							{#if video.duration}
@@ -220,27 +241,27 @@
 				{/each}
 			</div>
 
-			<div class="mt-6 flex items-center justify-between border-t border-[var(--border)] pt-4 text-xs text-[var(--text-2)]">
-				<span class="tabular-nums">Page {currentPage}</span>
-				<div class="flex items-center gap-1">
-					<Button
-						variant="outline"
-						size="sm"
-						onclick={() => changePage(currentPage - 1)}
-						disabled={currentPage === 1 || profileQuery.isFetching}
-					>
-						Previous
-					</Button>
-					<Button
-						variant="outline"
-						size="sm"
-						onclick={() => changePage(currentPage + 1)}
-						disabled={!profileQuery.data.hasMore || profileQuery.isFetching}
-					>
-						Next
-					</Button>
+			{#if profileQuery.hasNextPage}
+				<div
+					use:infiniteScroll={() => {
+						if (profileQuery.hasNextPage && !profileQuery.isFetchingNextPage) {
+							profileQuery.fetchNextPage();
+						}
+					}}
+					class="mt-6 flex items-center justify-center py-4 text-xs text-[var(--text-2)]"
+				>
+					{#if profileQuery.isFetchingNextPage}
+						<span class="inline-flex items-center gap-2">
+							<Loader2 class="h-4 w-4 animate-spin" />
+							Loading more videos
+						</span>
+					{/if}
 				</div>
-			</div>
+			{:else}
+				<p class="mt-6 border-t border-[var(--border)] pt-4 text-center text-xs text-[var(--text-2)]">
+					You're all caught up.
+				</p>
+			{/if}
 		{:else}
 			<div class="max-w-lg border-y border-[var(--border)] py-8">
 				<p class="text-sm text-[var(--text-2)]">No videos uploaded yet.</p>
