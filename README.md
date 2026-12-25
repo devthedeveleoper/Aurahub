@@ -206,20 +206,24 @@ Aurahub/
         ├── env.ts                  # PUBLIC_API_URL definition
         ├── lib/
         │   ├── postbox.ts          # API client + Bearer token fallback
-        │   ├── resident.svelte.ts  # Signed-in user state
-        │   ├── gatekeeper.svelte.ts # 18+ consent state
+        │   ├── resident.svelte.ts  # Signed-in user context state
+        │   ├── gatekeeper.svelte.ts # 18+ consent context state
+        │   ├── player.svelte.ts    # Persistent mini-player context state
+        │   ├── avatar.ts           # Local DiceBear initial-face avatars
+        │   ├── actions.ts          # Shared infiniteScroll action
         │   ├── postcards.ts        # Inline SVG fallback thumbnails
-        │   └── components/         # StampFrame, UpNextRail, ChatterBox, SniffBar, ChimeBell, TinkerBench, PocketShelf, BundleCrate, VelvetCurtain, BookmarkPin, DaylightSwitch, UI primitives
+        │   └── components/         # MiniPlayerHost, StampFrame, UpNextRail, ChatterBox, SniffBar, ChimeBell, TinkerBench, PocketShelf, BundleCrate, VelvetCurtain, BookmarkPin, UI primitives
         └── routes/                 # Home, watch, search, shorts, subscriptions, history, watch-later, my-playlists, playlist/[id], notifications, profile, profile/[username], login, signup, upload, dashboard, analytics, admin
 ```
 
 ---
 
 ## Deployment Notes
-- **Frontend (Cloudflare Pages / Workers):** Built with `@sveltejs/adapter-cloudflare`.
+- **Frontend (Cloudflare Workers):** Built with `@sveltejs/adapter-cloudflare` 10.x (Build Output API v1 at `.cloudflare/output/v1/`).
   - Root Directory: `frontend`
-  - Build Command: `npm install && npm run build`
-  - Env var: `PUBLIC_API_URL=https://your-backend.onrender.com/api`
-  - Add your Cloudflare URL to `FRONTEND_ORIGINS` on the backend.
+  - Build Command: `npm run build`
+  - Deploy Command: `npx cf deploy --prebuilt`
+  - Env vars: `NODE_VERSION=22.24.0`, `PUBLIC_API_URL` (set in Cloudflare Build variables)
+  - Add your Cloudflare Worker URL to `FRONTEND_ORIGINS` on the backend.
 - **Backend:** Render using [backend/Dockerfile](backend/Dockerfile) or native Rust (`cargo build --release --locked` → `./target/release/aurahub-backend`).
 - **Kafka consumer groups:** Existing groups use `GroupProtocol::Classic` for compatibility (one-time KIP-1274 deprecation warning is expected).
