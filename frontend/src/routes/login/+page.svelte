@@ -1,51 +1,25 @@
 <script lang="ts">
+	import { enhance } from '$app/forms';
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { Loader2 } from 'lucide-svelte';
-	import { fetchApi, setAuthToken } from '#lib/api';
-	import { createMutation } from '@tanstack/svelte-query';
-	import { z } from 'zod';
+	import { fetchApi, setAuthToken } from '#lib/postbox';
+	import { getResident } from '#lib/resident.svelte';
+	import { useQueryClient } from '@tanstack/svelte-query';
 	import { Button } from '#lib/components/ui/button';
 	import { Input } from '#lib/components/ui/input';
 	import { Label } from '#lib/components/ui/label';
 
-	const loginSchema = z.object({
-		email: z.string().email('Enter a valid email address.'),
-		password: z.string().min(1, 'Password is required.')
-	});
+	let { form } = $props();
 
-	let email = $state('');
-	let password = $state('');
-	let validationErrors = $state<{ email?: string; password?: string }>({});
+	const queryClient = useQueryClient();
+	const userState = getResident();
 
-	const loginMutation = createMutation(() => ({
-		mutationFn: async (data: z.infer<typeof loginSchema>) => {
-			return await fetchApi('/auth/login', {
-				method: 'POST',
-				body: JSON.stringify(data)
-			});
-		},
-		onSuccess: (data: any) => {
-			if (data?.token) setAuthToken(data.token);
-			window.location.href = '/';
-		}
-	}));
-
-	function handleLogin(e: Event) {
-		e.preventDefault();
-		validationErrors = {};
-
-		const result = loginSchema.safeParse({ email, password });
-		if (!result.success) {
-			const errors: Record<string, string> = {};
-			const issues = (result.error as any).issues || (result.error as any).errors || [];
-			for (const err of issues) {
-				if (err.path && err.path[0]) errors[err.path[0].toString()] = err.message;
-			}
-			validationErrors = errors;
-			return;
-		}
-
-		loginMutation.mutate(result.data);
-	}
+	let isSubmitting = $state(false);
+	let justRegistered = $derived(page.url.searchParams.get('registered') === '1');
+	let fieldErrors = $derived(
+		(form?.fieldErrors ?? {}) as { email?: string; password?: string }
+	);
 </script>
 
 <svelte:head>
@@ -58,25 +32,67 @@
 		<p class="text-sm text-[var(--text-2)]">Use your Aurahub account to continue.</p>
 	</div>
 
-	{#if loginMutation.isError}
-		<div class="rounded-[6px] border border-[var(--danger)]/40 bg-[var(--danger)]/10 px-3 py-2 text-xs text-[var(--danger)]" role="alert">
-			{loginMutation.error.message || 'Sign in failed. Check your email and password.'}
+	{#if justRegistered && !form?.error}
+		<div class="rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--text)]" role="status">
+			Account created. Sign in to continue.
 		</div>
 	{/if}
 
-	<form onsubmit={handleLogin} class="space-y-4">
+	{#if form?.success}
+		<div class="rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--text)]" role="status">
+			Signed in. <a href="/" class="font-medium text-[var(--accent)] hover:underline">Continue to home</a>.
+		</div>
+	{/if}
+
+	{#if form?.error}
+		<div class="rounded-[6px] border border-[var(--danger)]/40 bg-[var(--danger)]/10 px-3 py-2 text-xs text-[var(--danger)]" role="alert">
+			{form.error}
+		</div>
+	{/if}
+
+	<form
+		method="POST"
+		action="?/login"
+		use:enhance={() => {
+			isSubmitting = true;
+			return async ({ result, update }) => {
+				try {
+					if (result.type === 'success' && result.data?.success) {
+						const payload = result.data as { token?: string | null; user?: any };
+						if (payload.token) setAuthToken(payload.token);
+						if (payload.user) {
+							userState.setUser(payload.user);
+						} else {
+							try {
+								userState.setUser(await fetchApi('/auth/me'));
+							} catch {}
+						}
+						queryClient.clear();
+						await goto('/', { invalidateAll: true });
+						return;
+					}
+					await update();
+				} finally {
+					isSubmitting = false;
+				}
+			};
+		}}
+		class="space-y-4"
+	>
 		<div class="space-y-1.5">
 			<Label for="email" class="text-xs font-medium text-[var(--text)]">Email</Label>
 			<Input
 				id="email"
+				name="email"
 				type="email"
-				bind:value={email}
+				value={form?.email ?? ''}
 				placeholder="name@example.com"
 				autocomplete="email"
-				class={validationErrors.email ? 'border-[var(--danger)]' : ''}
+				required
+				class={fieldErrors.email ? 'border-[var(--danger)]' : ''}
 			/>
-			{#if validationErrors.email}
-				<p class="text-xs text-[var(--danger)]">{validationErrors.email}</p>
+			{#if fieldErrors.email}
+				<p class="text-xs text-[var(--danger)]">{fieldErrors.email}</p>
 			{/if}
 		</div>
 
@@ -84,19 +100,20 @@
 			<Label for="password" class="text-xs font-medium text-[var(--text)]">Password</Label>
 			<Input
 				id="password"
+				name="password"
 				type="password"
-				bind:value={password}
 				placeholder="Password"
 				autocomplete="current-password"
-				class={validationErrors.password ? 'border-[var(--danger)]' : ''}
+				required
+				class={fieldErrors.password ? 'border-[var(--danger)]' : ''}
 			/>
-			{#if validationErrors.password}
-				<p class="text-xs text-[var(--danger)]">{validationErrors.password}</p>
+			{#if fieldErrors.password}
+				<p class="text-xs text-[var(--danger)]">{fieldErrors.password}</p>
 			{/if}
 		</div>
 
-		<Button type="submit" disabled={loginMutation.isPending} class="w-full">
-			{#if loginMutation.isPending}
+		<Button type="submit" disabled={isSubmitting} class="w-full">
+			{#if isSubmitting}
 				<Loader2 class="h-4 w-4 animate-spin" />
 				Signing in
 			{:else}
