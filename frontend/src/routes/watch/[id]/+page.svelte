@@ -1,10 +1,15 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { goto } from '$app/navigation';
-	import { onMount } from 'svelte';
-	import { fetchApi } from '#lib/api';
-	import { userState } from '#lib/user.svelte';
-	import { contentModeState, initContentMode, setContentMode } from '#lib/consent.svelte';
+	import { goto, afterNavigate, pushState } from '$app/navigation';
+	import { onMount, onDestroy } from 'svelte';
+	import { fetchApi } from '#lib/postbox';
+	import { getResident } from '#lib/resident.svelte';
+	import { getContentMode } from '#lib/gatekeeper.svelte';
+	import { getMiniPlayer } from '#lib/player.svelte';
+
+	const userState = getResident();
+	const contentModeState = getContentMode();
+	const miniPlayer = getMiniPlayer();
 	import {
 		ThumbsUp,
 		Share2,
@@ -15,9 +20,9 @@
 		AlertOctagon,
 		Check
 	} from 'lucide-svelte';
-	import SaveToPlaylistModal from '#lib/components/SaveToPlaylistModal.svelte';
-	import WatchComments from '#lib/components/WatchComments.svelte';
-	import WatchSidebar from '#lib/components/WatchSidebar.svelte';
+	import SaveToPlaylistModal from '#lib/components/PocketShelf.svelte';
+	import WatchComments from '#lib/components/ChatterBox.svelte';
+	import WatchSidebar from '#lib/components/UpNextRail.svelte';
 	import { Skeleton } from '#lib/components/ui/skeleton';
 	import { Button } from '#lib/components/ui/button';
 
@@ -25,11 +30,14 @@
 
 	const queryClient = useQueryClient();
 
+	let { data } = $props();
+
 	let videoId = $derived(page.params.id);
 	let playlistId = $derived(page.url.searchParams.get('list'));
-	let isSaveModalOpen = $state(false);
 	let isTheaterMode = $state(false);
 	let copied = $state(false);
+	let lastTrackedVideoId = '';
+	let playerSlot = $state<HTMLDivElement | null>(null);
 
 	function toggleTheaterMode() {
 		isTheaterMode = !isTheaterMode;
@@ -53,7 +61,7 @@
 	}
 
 	onMount(() => {
-		initContentMode();
+		contentModeState.init();
 		try {
 			if (localStorage.getItem('aurahub_theater_mode') === 'true') isTheaterMode = true;
 		} catch {}
@@ -75,44 +83,102 @@
 	);
 
 	const videoQuery = createQuery(
-		() => ({
-			queryKey: ['video', videoId],
-			queryFn: async () => {
-				const data = await fetchApi(`/videos/${videoId}`);
-				fetchApi(`/videos/${data.id || data.fileId || videoId}/view`, { method: 'POST' }).catch(
-					console.error
-				);
-				return data;
-			}
-		}),
+		() => {
+			const matchesSsr =
+				!!data.video && (data.video.fileId === videoId || data.video.id === videoId);
+			return {
+				queryKey: ['video', videoId],
+				queryFn: async () => await fetchApi(`/videos/${videoId}`),
+				initialData: matchesSsr ? data.video : undefined
+			};
+		},
 		() => queryClient
 	);
 
-	let uploaderUsername = $derived(videoQuery.data?.uploader?.username);
+	// Track views strictly client-side after real navigation so link preloading never inflates counts.
+	afterNavigate(() => {
+		const idToTrack = activeVideo?.id || activeVideo?.fileId || videoId;
+		if (!idToTrack || lastTrackedVideoId === idToTrack) return;
+		lastTrackedVideoId = idToTrack;
+		fetchApi(`/videos/${idToTrack}/view`, { method: 'POST' }).catch(console.error);
+	});
+
+	let activeVideo = $derived(videoQuery.data ?? data.video);
+	let isSaveModalOpen = $derived(
+		!!activeVideo?.id && page.state.saveToPlaylistVideoId === activeVideo.id
+	);
+
+	function openSaveModal() {
+		if (!activeVideo?.id) return;
+		pushState('', { ...page.state, saveToPlaylistVideoId: activeVideo.id });
+	}
+
+	function closeSaveModal() {
+		if (page.state.saveToPlaylistVideoId) history.back();
+	}
+
+	let uploaderUsername = $derived(activeVideo?.uploader?.username);
 	const uploaderQuery = createQuery(
 		() => ({
 			queryKey: ['profile', uploaderUsername],
-			queryFn: async () => await fetchApi(`/users/${uploaderUsername}/profile`),
-			enabled: !!uploaderUsername && videoQuery.data?.uploader?.subscribersCount === undefined
+			queryFn: async () => await fetchApi(`/users/profile/${uploaderUsername}`),
+			enabled: !!uploaderUsername && activeVideo?.uploader?.subscribersCount === undefined
 		}),
 		() => queryClient
 	);
 
 	let subscriberCount = $derived(
-		uploaderQuery.data?.subscriberCount ?? videoQuery.data?.uploader?.subscribersCount ?? 0
+		uploaderQuery.data?.user?.subscriberCount ?? activeVideo?.uploader?.subscribersCount ?? 0
 	);
 	let isSubscribed = $derived(
-		uploaderQuery.data?.isSubscribed ?? videoQuery.data?.uploader?.isSubscribed ?? false
+		uploaderQuery.data?.user?.isSubscribed ?? activeVideo?.uploader?.isSubscribed ?? false
 	);
 
 	let embedUrl = $derived.by(() => {
-		const data = videoQuery.data;
-		if (!data) return '';
+		const video = activeVideo;
+		if (!video) return '';
 		const fileId =
-			data.fileId || data.streamtapeUrl?.match(/streamtape\.com\/(?:v|e)\/([A-Za-z0-9_-]+)/)?.[1];
+			video.fileId || video.streamtapeUrl?.match(/streamtape\.com\/(?:v|e)\/([A-Za-z0-9_-]+)/)?.[1];
 		if (fileId) return `https://streamtape.com/e/${fileId}/`;
-		if (data.streamtapeUrl) return data.streamtapeUrl.replace('streamtape.com/v/', 'streamtape.com/e/');
+		if (video.streamtapeUrl) return video.streamtapeUrl.replace('streamtape.com/v/', 'streamtape.com/e/');
 		return '';
+	});
+
+	let canPlay = $derived(
+		!!activeVideo &&
+			!!embedUrl &&
+			!(activeVideo.isAdult && !contentModeState.isAdult) &&
+			!(isPlaybackFrozen && !userState.user?.isAdmin)
+	);
+
+	// Keep the single persistent iframe synced with this page's player slot.
+	$effect(() => {
+		if (!canPlay || !playerSlot || !activeVideo || !embedUrl) {
+			if (!canPlay && miniPlayer.track?.videoId === videoId) {
+				miniPlayer.close();
+			}
+			return;
+		}
+		if (
+			miniPlayer.track?.embedUrl !== embedUrl ||
+			miniPlayer.track?.videoId !== (videoId || activeVideo.id)
+		) {
+			miniPlayer.play({
+				videoId: videoId || activeVideo.id,
+				title: activeVideo.title || 'Video',
+				uploader: activeVideo.uploader?.username || '',
+				embedUrl,
+				playlistId,
+				isAdult: !!activeVideo.isAdult
+			});
+		} else if (miniPlayer.docked) {
+			miniPlayer.docked = false;
+		}
+		miniPlayer.slotEl = playerSlot;
+	});
+
+	onDestroy(() => {
+		miniPlayer.dock();
 	});
 
 	const likeMutation = createMutation(
@@ -158,20 +224,61 @@
 	const subscribeMutation = createMutation(
 		() => ({
 			mutationFn: async () => await fetchApi(`/users/${uploaderUsername}/subscribe`, { method: 'POST' }),
-			onSuccess: () => {
+			onMutate: async () => {
+				await queryClient.cancelQueries({ queryKey: ['profile', uploaderUsername] });
+				await queryClient.cancelQueries({ queryKey: ['video', videoId] });
+				const prevProfile = queryClient.getQueryData(['profile', uploaderUsername]);
+				const prevVideo = queryClient.getQueryData(['video', videoId]);
+				const nextSubscribed = !isSubscribed;
+				const delta = nextSubscribed ? 1 : -1;
+
+				queryClient.setQueryData(['profile', uploaderUsername], (old: any) => {
+					if (!old?.user) return old;
+					return {
+						...old,
+						user: {
+							...old.user,
+							isSubscribed: nextSubscribed,
+							subscriberCount: Math.max(0, (old.user.subscriberCount ?? 0) + delta)
+						}
+					};
+				});
+				queryClient.setQueryData(['video', videoId], (old: any) => {
+					if (!old?.uploader) return old;
+					return {
+						...old,
+						uploader: {
+							...old.uploader,
+							isSubscribed: nextSubscribed,
+							subscribersCount: Math.max(0, (old.uploader.subscribersCount ?? 0) + delta)
+						}
+					};
+				});
+				return { prevProfile, prevVideo };
+			},
+			onError: (_err, _vars, context: any) => {
+				if (context?.prevProfile !== undefined) {
+					queryClient.setQueryData(['profile', uploaderUsername], context.prevProfile);
+				}
+				if (context?.prevVideo !== undefined) {
+					queryClient.setQueryData(['video', videoId], context.prevVideo);
+				}
+			},
+			onSettled: () => {
 				queryClient.invalidateQueries({ queryKey: ['profile', uploaderUsername] });
+				queryClient.invalidateQueries({ queryKey: ['video', videoId] });
 			}
 		}),
 		() => queryClient
 	);
 
 	function handleLike() {
-		if (!userState.user) return (window.location.href = '/login');
+		if (!userState.user) return void goto('/login');
 		likeMutation.mutate(videoQuery.data?.isLiked ? 'unlike' : 'like');
 	}
 
 	function handleSubscribe() {
-		if (!userState.user) return (window.location.href = '/login');
+		if (!userState.user) return void goto('/login');
 		subscribeMutation.mutate();
 	}
 
@@ -203,7 +310,21 @@
 </script>
 
 <svelte:head>
-	<title>{videoQuery.data ? `${videoQuery.data.title} - Aurahub` : 'Watch - Aurahub'}</title>
+	<title>{activeVideo ? `${activeVideo.title} - Aurahub` : 'Watch - Aurahub'}</title>
+	{#if activeVideo}
+		{@const ogDescription = (activeVideo.description || `Watch ${activeVideo.title} on Aurahub`).slice(0, 160)}
+		<meta name="description" content={ogDescription} />
+		<meta property="og:title" content={activeVideo.title} />
+		<meta property="og:description" content={ogDescription} />
+		<meta property="og:type" content="video.other" />
+		{#if activeVideo.thumbnailUrl}
+			<meta property="og:image" content={activeVideo.thumbnailUrl} />
+			<meta name="twitter:image" content={activeVideo.thumbnailUrl} />
+		{/if}
+		<meta name="twitter:card" content="summary_large_image" />
+		<meta name="twitter:title" content={activeVideo.title} />
+		<meta name="twitter:description" content={ogDescription} />
+	{/if}
 </svelte:head>
 
 <div class="grid grid-cols-1 gap-6 pb-8 {isTheaterMode ? 'lg:grid-cols-[minmax(0,1fr)_360px]' : 'lg:grid-cols-[minmax(0,1fr)_360px]'}">
@@ -244,7 +365,7 @@
 							<div class="mt-4 flex flex-wrap justify-center gap-2">
 								<Button variant="outline" size="sm" onclick={() => goto('/')}>Back to home</Button>
 								{#if userState.user?.showAdultContent}
-									<Button size="sm" onclick={() => setContentMode(true)}>Switch to 18+</Button>
+									<Button size="sm" onclick={() => contentModeState.setMode(true)}>Switch to 18+</Button>
 								{:else}
 									<Button size="sm" onclick={() => goto('/profile')}>Open settings</Button>
 								{/if}
@@ -261,17 +382,11 @@
 						</div>
 					{:else if embedUrl}
 						{#if isPlaybackFrozen && userState.user?.isAdmin}
-							<div class="absolute top-2 left-2 z-20 rounded-[6px] bg-[#121416]/90 px-2 py-1 text-xs font-medium text-[#7c9dff]">
+							<div class="absolute top-2 left-2 z-30 rounded-[6px] bg-[#121416]/90 px-2 py-1 text-xs font-medium text-[#7c9dff]">
 								Admin bypass active
 							</div>
 						{/if}
-						<iframe
-							src={embedUrl}
-							class="h-full w-full border-0"
-							allowfullscreen
-							allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-							title={videoQuery.data?.title || 'Video player'}
-						></iframe>
+						<div bind:this={playerSlot} class="h-full w-full"></div>
 					{:else}
 						<div class="flex flex-col items-center p-6 text-center text-[#eceef0]">
 							<Tv class="mb-2 h-6 w-6 text-[#9ba3ab]" />
@@ -364,7 +479,7 @@
 									<span>Share</span>
 								{/if}
 							</Button>
-							<Button variant="outline" size="sm" onclick={() => (isSaveModalOpen = true)}>
+							<Button variant="outline" size="sm" onclick={openSaveModal}>
 								<ListPlus class="h-3.5 w-3.5" />
 								<span>Save</span>
 							</Button>
@@ -417,13 +532,17 @@
 					resolvedVideoId={videoQuery.data.id}
 					{uploaderUsername}
 					uploaderId={videoQuery.data.uploaderId || videoQuery.data.uploader?.id}
+					streamedComments={data.comments}
 				/>
 
-				<SaveToPlaylistModal videoId={videoQuery.data.id} bind:isOpen={isSaveModalOpen} />
+				<SaveToPlaylistModal
+					videoId={videoQuery.data.id}
+					bind:isOpen={() => isSaveModalOpen, (open) => { if (!open) closeSaveModal(); }}
+				/>
 			{/if}
 		</div>
 	</div>
 
 	<!-- Up next (right on desktop, below on mobile) -->
-	<WatchSidebar {videoId} {playlistId} {isTheaterMode} />
+	<WatchSidebar {videoId} {playlistId} {isTheaterMode} streamedSuggestions={data.suggestions} />
 </div>

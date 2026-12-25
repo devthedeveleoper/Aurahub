@@ -1,13 +1,17 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { fetchApi } from '#lib/api';
-	import VideoThumbnail from '#lib/components/VideoThumbnail.svelte';
+	import { fetchApi } from '#lib/postbox';
+	import VideoThumbnail from '#lib/components/StampFrame.svelte';
 	import { Trash2, Edit2, Check, X, Play, Share2, Globe, Lock } from 'lucide-svelte';
-	import { userState } from '#lib/user.svelte';
+	import { getResident } from '#lib/resident.svelte';
 	import { createQuery, createMutation, useQueryClient } from '@tanstack/svelte-query';
+
+	const userState = getResident();
 	import { Skeleton } from '#lib/components/ui/skeleton';
 	import { Button } from '#lib/components/ui/button';
 	import { Input } from '#lib/components/ui/input';
+
+	let { data } = $props();
 
 	const queryClient = useQueryClient();
 
@@ -17,18 +21,24 @@
 	let copied = $state(false);
 
 	const playlistQuery = createQuery(
-		() => ({
-			queryKey: ['playlist', id],
-			queryFn: async () => {
-				const res = await fetchApi(`/playlists/${id}`);
-				const playlist = res.playlist || res;
-				if (res.videos) playlist.videos = res.videos;
-				editName = playlist.title;
-				return playlist;
-			}
-		}),
+		() => {
+			const matchesSsr = !!data.playlist && data.playlist.id === id;
+			return {
+				queryKey: ['playlist', id],
+				queryFn: async () => {
+					const res = await fetchApi(`/playlists/${id}`);
+					const playlist = res.playlist || res;
+					if (res.videos) playlist.videos = res.videos;
+					editName = playlist.title;
+					return playlist;
+				},
+				initialData: matchesSsr ? data.playlist : undefined
+			};
+		},
 		() => queryClient
 	);
+
+	let activePlaylist = $derived(playlistQuery.data ?? data.playlist);
 
 	const updateTitleMutation = createMutation(
 		() => ({
@@ -103,7 +113,17 @@
 </script>
 
 <svelte:head>
-	<title>{playlistQuery.data ? playlistQuery.data.title : 'Playlist'} - Aurahub</title>
+	<title>{activePlaylist ? activePlaylist.title : 'Playlist'} - Aurahub</title>
+	{#if activePlaylist}
+		{@const desc = `${activePlaylist.videos?.length || 0} videos on Aurahub`}
+		<meta name="description" content={desc} />
+		<meta property="og:title" content={activePlaylist.title} />
+		<meta property="og:description" content={desc} />
+		<meta property="og:type" content="website" />
+		{#if activePlaylist.videos?.[0]?.thumbnailUrl}
+			<meta property="og:image" content={activePlaylist.videos[0].thumbnailUrl} />
+		{/if}
+	{/if}
 </svelte:head>
 
 <div class="pb-8">
@@ -188,7 +208,10 @@
 							<Button
 								variant="ghost"
 								size="icon-xs"
-								onclick={() => (isEditing = true)}
+								onclick={() => {
+									editName = playlistQuery.data.title;
+									isEditing = true;
+								}}
 								title="Rename playlist"
 								aria-label="Rename playlist"
 							>

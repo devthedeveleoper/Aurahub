@@ -1,28 +1,67 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { fetchApi } from '#lib/api';
-	import { userState } from '#lib/user.svelte';
-	import VideoThumbnail from '#lib/components/VideoThumbnail.svelte';
+	import { goto } from '$app/navigation';
+	import { fetchApi } from '#lib/postbox';
+	import { getResident } from '#lib/resident.svelte';
+	import VideoThumbnail from '#lib/components/StampFrame.svelte';
 	import { Loader2 } from 'lucide-svelte';
-	import { createQuery, createMutation } from '@tanstack/svelte-query';
+	import { createQuery, createMutation, useQueryClient } from '@tanstack/svelte-query';
 	import { Skeleton } from '#lib/components/ui/skeleton';
 	import { Button } from '#lib/components/ui/button';
-	import { contentModeState } from '#lib/consent.svelte';
+	import { getContentMode } from '#lib/gatekeeper.svelte';
 
+	const userState = getResident();
+	const contentModeState = getContentMode();
+
+	let { data } = $props();
+
+	const queryClient = useQueryClient();
 	let username = $derived(page.params.username);
 	let currentPage = $state(1);
 
-	let profileQuery = createQuery(() => ({
-		queryKey: ['profile', username, currentPage, contentModeState.isAdult],
-		queryFn: async () => await fetchApi(`/users/profile/${username}?page=${currentPage}&limit=12`)
-	}));
+	let profileQuery = createQuery(() => {
+		const matchesSsr =
+			currentPage === 1 &&
+			!contentModeState.isAdult &&
+			data.profile?.user?.username === username;
+		return {
+			queryKey: ['profile', username, currentPage, contentModeState.isAdult],
+			queryFn: async () => await fetchApi(`/users/profile/${username}?page=${currentPage}&limit=12`),
+			initialData: matchesSsr ? data.profile : undefined
+		};
+	});
+
+	let activeProfile = $derived(profileQuery.data ?? data.profile);
 
 	let isOwnProfile = $derived(userState.user?.id === profileQuery.data?.user?.id);
 
 	const subscribeMutation = createMutation(() => ({
 		mutationFn: async (userId: string) =>
-			await fetchApi(`/interactions/subscribe/${userId}`, { method: 'POST' }),
-		onSuccess: () => profileQuery.refetch()
+			await fetchApi(`/users/${userId}/subscribe`, { method: 'POST' }),
+		onMutate: async () => {
+			const queryKey = ['profile', username, currentPage, contentModeState.isAdult];
+			await queryClient.cancelQueries({ queryKey });
+			const previous = queryClient.getQueryData(queryKey);
+			queryClient.setQueryData(queryKey, (old: any) => {
+				if (!old?.user) return old;
+				const nextSubscribed = !old.user.isSubscribed;
+				return {
+					...old,
+					user: {
+						...old.user,
+						isSubscribed: nextSubscribed,
+						subscriberCount: Math.max(0, (old.user.subscriberCount ?? 0) + (nextSubscribed ? 1 : -1))
+					}
+				};
+			});
+			return { previous, queryKey };
+		},
+		onError: (_err, _vars, context: any) => {
+			if (context?.queryKey && context.previous !== undefined) {
+				queryClient.setQueryData(context.queryKey, context.previous);
+			}
+		},
+		onSettled: () => profileQuery.refetch()
 	}));
 
 	function changePage(newPage: number) {
@@ -33,7 +72,7 @@
 
 	function handleSubscribe() {
 		if (!userState.user) {
-			window.location.href = '/login';
+			goto('/login');
 			return;
 		}
 		if (profileQuery.data?.user?.id) {
@@ -57,7 +96,17 @@
 </script>
 
 <svelte:head>
-	<title>{username ? `${username} - Aurahub` : 'Channel - Aurahub'}</title>
+	<title>{activeProfile?.user?.username ? `${activeProfile.user.username} - Aurahub` : username ? `${username} - Aurahub` : 'Channel - Aurahub'}</title>
+	{#if activeProfile?.user}
+		{@const desc = (activeProfile.user.bio || `Watch videos from ${activeProfile.user.username} on Aurahub`).slice(0, 160)}
+		<meta name="description" content={desc} />
+		<meta property="og:title" content={activeProfile.user.username} />
+		<meta property="og:description" content={desc} />
+		<meta property="og:type" content="profile" />
+		{#if activeProfile.user.avatar}
+			<meta property="og:image" content={activeProfile.user.avatar} />
+		{/if}
+	{/if}
 </svelte:head>
 
 {#if profileQuery.isPending}
