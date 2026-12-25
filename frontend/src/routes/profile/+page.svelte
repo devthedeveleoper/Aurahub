@@ -1,14 +1,17 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { userState, setUser } from '#lib/user.svelte';
-	import { fetchApi } from '#lib/api';
+	import { getResident } from '#lib/resident.svelte';
+	import { fetchApi } from '#lib/postbox';
 	import { Image as ImageIcon, Shield, User, CheckCircle2, XCircle, Loader2 } from 'lucide-svelte';
 	import { Button } from '#lib/components/ui/button';
 	import { Input } from '#lib/components/ui/input';
 	import { Textarea } from '#lib/components/ui/textarea';
 	import { Label } from '#lib/components/ui/label';
 	import { createMutation, useQueryClient } from '@tanstack/svelte-query';
-	import { grantAdultConsent, revokeAdultConsent, setContentMode } from '#lib/consent.svelte';
+	import { getContentMode } from '#lib/gatekeeper.svelte';
+
+	const userState = getResident();
+	const contentModeState = getContentMode();
 
 	const queryClient = useQueryClient();
 
@@ -94,10 +97,10 @@
 				userState.user.showAdultContent = enabled;
 			}
 			if (enabled) {
-				grantAdultConsent();
+				contentModeState.grantAdultConsent();
 			} else {
-				revokeAdultConsent();
-				setContentMode(false);
+				contentModeState.revokeAdultConsent();
+				contentModeState.setMode(false);
 			}
 			queryClient.invalidateQueries();
 			message = {
@@ -122,13 +125,13 @@
 			},
 			onSuccess: (res) => {
 				if (userState.user) {
-					setUser({ ...userState.user, ...res, bio, showAdultContent, avatar, banner });
+					userState.setUser({ ...userState.user, ...res, bio, showAdultContent, avatar, banner });
 				}
 				if (showAdultContent) {
-					grantAdultConsent();
+					contentModeState.grantAdultConsent();
 				} else {
-					revokeAdultConsent();
-					setContentMode(false);
+					contentModeState.revokeAdultConsent();
+					contentModeState.setMode(false);
 				}
 				queryClient.invalidateQueries();
 				message = { type: 'success', text: 'Profile updated successfully!' };
@@ -167,7 +170,7 @@
 			},
 			onSuccess: (res) => {
 				if (userState.user) {
-					setUser({ ...userState.user, ...res, email });
+					userState.setUser({ ...userState.user, ...res, email });
 				}
 				message = { type: 'success', text: 'Security settings updated successfully!' };
 				currentPassword = '';

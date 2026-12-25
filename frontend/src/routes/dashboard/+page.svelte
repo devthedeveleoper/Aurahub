@@ -1,10 +1,16 @@
 <script lang="ts">
-	import { fetchApi } from '#lib/api';
-	import { userState } from '#lib/user.svelte';
-	import VideoThumbnail from '#lib/components/VideoThumbnail.svelte';
+	import { tick } from 'svelte';
+	import type { Snapshot } from './$types';
+	import { page } from '$app/state';
+	import { goto, pushState } from '$app/navigation';
+	import { fetchApi } from '#lib/postbox';
+	import { getResident } from '#lib/resident.svelte';
+	import VideoThumbnail from '#lib/components/StampFrame.svelte';
+
+	const userState = getResident();
 	import { BarChart, Upload, Trash2, Edit } from 'lucide-svelte';
 	import { createQuery, createMutation, useQueryClient } from '@tanstack/svelte-query';
-	import EditVideoModal from '#lib/components/EditVideoModal.svelte';
+	import EditVideoModal from '#lib/components/TinkerBench.svelte';
 	import { Button } from '#lib/components/ui/button';
 	import { Skeleton } from '#lib/components/ui/skeleton';
 
@@ -13,15 +19,34 @@
 	let selectedVideos: Set<string> = $state(new Set());
 	let currentPage = $state(1);
 	let pageSize = $state(10);
-	let editingVideo: any = $state(null);
-	let editModalOpen = $state(false);
+
+	export const snapshot: Snapshot<{ currentPage: number; pageSize: number; scrollY: number }> = {
+		capture: () => ({
+			currentPage,
+			pageSize,
+			scrollY: typeof window !== 'undefined' ? window.scrollY : 0
+		}),
+		restore: (value) => {
+			if (typeof value?.pageSize === 'number' && value.pageSize > 0) pageSize = value.pageSize;
+			if (typeof value?.currentPage === 'number' && value.currentPage >= 1) {
+				currentPage = value.currentPage;
+			}
+			if (typeof value?.scrollY === 'number' && value.scrollY > 0) {
+				tick().then(() => {
+					requestAnimationFrame(() => {
+						window.scrollTo({ top: value.scrollY, behavior: 'instant' });
+					});
+				});
+			}
+		}
+	};
 
 	const dashboardQuery = createQuery(
 		() => ({
 			queryKey: ['dashboard', currentPage, pageSize],
 			queryFn: async () => {
 				if (!userState.user && userState.isLoaded) {
-					window.location.href = '/login';
+					goto('/login');
 					return { videos: [], total: 0, totalPages: 1, hasMore: false };
 				}
 				const dashRes = await fetchApi(
@@ -40,12 +65,12 @@
 
 	let totalPages = $derived(dashboardQuery.data?.totalPages || 1);
 	let totalVideos = $derived(dashboardQuery.data?.total ?? 0);
-
-	$effect(() => {
-		if (dashboardQuery.data && currentPage > (dashboardQuery.data.totalPages || 1)) {
-			currentPage = dashboardQuery.data.totalPages || 1;
-		}
-	});
+	let editingVideo = $derived(
+		page.state.editingVideoId
+			? (dashboardQuery.data?.videos?.find((v: any) => v.id === page.state.editingVideoId) ?? null)
+			: null
+	);
+	let editModalOpen = $derived(!!editingVideo);
 
 	function getPageNumbers(page: number, total: number): (number | '...')[] {
 		if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
@@ -67,7 +92,11 @@
 					body: JSON.stringify({ videoIds })
 				});
 			},
-			onSuccess: () => {
+			onSuccess: (_data, deletedIds) => {
+				const pageCount = dashboardQuery.data?.videos?.length ?? 0;
+				if (deletedIds.length >= pageCount && currentPage > 1) {
+					currentPage -= 1;
+				}
 				selectedVideos = new Set();
 				queryClient.invalidateQueries({ queryKey: ['dashboard'] });
 			}
@@ -142,8 +171,12 @@
 	}
 
 	function openEditModal(video: any) {
-		editingVideo = video;
-		editModalOpen = true;
+		if (!video?.id) return;
+		pushState('', { ...page.state, editingVideoId: video.id });
+	}
+
+	function closeEditModal() {
+		if (page.state.editingVideoId) history.back();
 	}
 
 	function handleBulkDelete() {
@@ -414,4 +447,7 @@
 	</div>
 </div>
 
-<EditVideoModal bind:open={editModalOpen} video={editingVideo} />
+<EditVideoModal
+	bind:open={() => editModalOpen, (open) => { if (!open) closeEditModal(); }}
+	video={editingVideo}
+/>

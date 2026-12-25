@@ -1,7 +1,10 @@
 <script lang="ts">
-	import { fetchApi } from '#lib/api';
-	import { userState } from '#lib/user.svelte';
+	import { goto } from '$app/navigation';
+	import { fetchApi } from '#lib/postbox';
+	import { getResident } from '#lib/resident.svelte';
 	import { createQuery, createMutation, useQueryClient } from '@tanstack/svelte-query';
+
+	const userState = getResident();
 	import { CheckCheck, Trash2, X, Loader2 } from 'lucide-svelte';
 	import { Button } from '#lib/components/ui/button';
 
@@ -14,7 +17,7 @@
 			queryKey: ['notifications'],
 			queryFn: async () => {
 				if (!userState.user && userState.isLoaded) {
-					window.location.href = '/login';
+					goto('/login');
 					return { notifications: [], unreadCount: 0 };
 				}
 				const res = await fetchApi('/notifications?limit=50').catch(() => ({
@@ -62,7 +65,7 @@
 
 	function handleNotificationClick(n: any) {
 		if (!n.isRead) markSingleReadMutation.mutate(n.id);
-		if (n.videoId) window.location.href = `/watch/${n.videoId}`;
+		if (n.videoId) goto(`/watch/${n.videoId}`);
 	}
 
 	function handleDeleteNotification(e: Event, id: string) {

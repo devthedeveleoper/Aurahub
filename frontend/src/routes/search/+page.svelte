@@ -1,12 +1,14 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { fetchApi } from '#lib/api';
-	import VideoThumbnail from '#lib/components/VideoThumbnail.svelte';
-	import WatchLaterButton from '#lib/components/WatchLaterButton.svelte';
+	import { fetchApi } from '#lib/postbox';
+	import VideoThumbnail from '#lib/components/StampFrame.svelte';
+	import WatchLaterButton from '#lib/components/BookmarkPin.svelte';
 	import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 	import { Skeleton } from '#lib/components/ui/skeleton';
 	import { Button } from '#lib/components/ui/button';
-	import { contentModeState } from '#lib/consent.svelte';
+	import { getContentMode } from '#lib/gatekeeper.svelte';
+
+	const contentModeState = getContentMode();
 
 	const queryClient = useQueryClient();
 

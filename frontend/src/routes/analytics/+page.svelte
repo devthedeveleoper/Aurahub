@@ -1,7 +1,9 @@
 <script lang="ts">
-	import { fetchApi } from '#lib/api';
-	import { userState } from '#lib/user.svelte';
-	import VideoThumbnail from '#lib/components/VideoThumbnail.svelte';
+	import { fetchApi } from '#lib/postbox';
+	import { getResident } from '#lib/resident.svelte';
+	import VideoThumbnail from '#lib/components/StampFrame.svelte';
+
+	const userState = getResident();
 	import {
 		BarChart3,
 		TrendingUp,

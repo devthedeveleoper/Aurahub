@@ -1,7 +1,11 @@
 <script lang="ts">
-	import { fetchApi } from '#lib/api';
-	import { contentModeState } from '#lib/consent.svelte';
+	import { tick } from 'svelte';
+	import type { Snapshot } from './$types';
+	import { fetchApi } from '#lib/postbox';
+	import { getContentMode } from '#lib/gatekeeper.svelte';
 	import { ThumbsUp, MessageSquare, Share2, Check, Loader2 } from 'lucide-svelte';
+
+	const contentModeState = getContentMode();
 	import { createInfiniteQuery, useQueryClient } from '@tanstack/svelte-query';
 	import { Button } from '#lib/components/ui/button';
 
@@ -10,6 +14,23 @@
 	let activeIndex = $state(0);
 	let copiedId = $state<string | null>(null);
 	let containerRef: HTMLDivElement;
+
+	export const snapshot: Snapshot<{ activeIndex: number; scrollTop: number }> = {
+		capture: () => ({
+			activeIndex,
+			scrollTop: containerRef?.scrollTop ?? 0
+		}),
+		restore: (value) => {
+			if (typeof value?.activeIndex === 'number') activeIndex = value.activeIndex;
+			if (typeof value?.scrollTop === 'number' && value.scrollTop > 0) {
+				tick().then(() => {
+					requestAnimationFrame(() => {
+						if (containerRef) containerRef.scrollTop = value.scrollTop;
+					});
+				});
+			}
+		}
+	};
 
 	const shortsQuery = createInfiniteQuery(
 		() => ({

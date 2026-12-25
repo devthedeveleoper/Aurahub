@@ -1,10 +1,14 @@
 <script lang="ts">
+	import { tick } from 'svelte';
+	import type { Snapshot } from './$types';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import { fetchApi } from '#lib/api';
-	import { contentModeState } from '#lib/consent.svelte';
-	import VideoThumbnail from '#lib/components/VideoThumbnail.svelte';
-	import WatchLaterButton from '#lib/components/WatchLaterButton.svelte';
+	import { fetchApi } from '#lib/postbox';
+	import { getContentMode } from '#lib/gatekeeper.svelte';
+	import VideoThumbnail from '#lib/components/StampFrame.svelte';
+
+	const contentModeState = getContentMode();
+	import WatchLaterButton from '#lib/components/BookmarkPin.svelte';
 	import { RotateCw } from 'lucide-svelte';
 	import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 	import { Skeleton } from '#lib/components/ui/skeleton';
@@ -20,6 +24,23 @@
 	}
 
 	let feedSeed = $state<string>(generateSeed());
+
+	export const snapshot: Snapshot<{ feedSeed: string; scrollY: number }> = {
+		capture: () => ({
+			feedSeed,
+			scrollY: typeof window !== 'undefined' ? window.scrollY : 0
+		}),
+		restore: (value) => {
+			if (value?.feedSeed) feedSeed = value.feedSeed;
+			if (typeof value?.scrollY === 'number' && value.scrollY > 0) {
+				tick().then(() => {
+					requestAnimationFrame(() => {
+						window.scrollTo({ top: value.scrollY, behavior: 'instant' });
+					});
+				});
+			}
+		}
+	};
 
 	function refreshFeed() {
 		feedSeed = generateSeed();

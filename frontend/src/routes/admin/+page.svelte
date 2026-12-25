@@ -1,6 +1,10 @@
 <script lang="ts">
-	import { userState } from '#lib/user.svelte';
-	import { fetchApi } from '#lib/api';
+	import { tick } from 'svelte';
+	import type { Snapshot } from './$types';
+	import { getResident } from '#lib/resident.svelte';
+	import { fetchApi } from '#lib/postbox';
+
+	const userState = getResident();
 	import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 	import {
 		Shield,
@@ -553,6 +557,57 @@
 	let isStreamingActive = $derived(isSwitchActive(streaming));
 	let isRegistrationActive = $derived(isSwitchActive(reg));
 	let isCommentsActive = $derived(isSwitchActive(comments));
+
+	export const snapshot: Snapshot<{
+		activeTab: typeof activeTab;
+		videoSearch: string;
+		activeVideoSearch: string;
+		videoAdultFilter: typeof videoAdultFilter;
+		videoStatusFilter: string;
+		videoVisibilityFilter: string;
+		videoSort: typeof videoSort;
+		videoPage: number;
+		userSearch: string;
+		activeUserSearch: string;
+		userPage: number;
+		scrollY: number;
+	}> = {
+		capture: () => ({
+			activeTab,
+			videoSearch,
+			activeVideoSearch,
+			videoAdultFilter,
+			videoStatusFilter,
+			videoVisibilityFilter,
+			videoSort,
+			videoPage,
+			userSearch,
+			activeUserSearch,
+			userPage,
+			scrollY: typeof window !== 'undefined' ? window.scrollY : 0
+		}),
+		restore: (value) => {
+			if (!value) return;
+			activeTab = value.activeTab;
+			videoSearch = value.videoSearch;
+			activeVideoSearch = value.activeVideoSearch;
+			videoAdultFilter = value.videoAdultFilter;
+			videoStatusFilter = value.videoStatusFilter;
+			videoVisibilityFilter = value.videoVisibilityFilter;
+			videoSort = value.videoSort;
+			videoPage = value.videoPage;
+			userSearch = value.userSearch;
+			activeUserSearch = value.activeUserSearch;
+			userPage = value.userPage;
+			if (value.scrollY > 0) {
+				tick().then(() => {
+					requestAnimationFrame(() => {
+						window.scrollTo({ top: value.scrollY, behavior: 'instant' });
+					});
+				});
+			}
+		}
+	};
 </script>
 
 <svelte:head>
