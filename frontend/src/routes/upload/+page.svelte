@@ -539,39 +539,45 @@
 	<title>Upload Video - Aurahub</title>
 </svelte:head>
 
-<div class="mx-auto max-w-4xl px-4 py-8 sm:px-6">
+<div class="mx-auto max-w-4xl py-2 sm:py-4">
 	<Card.Root class="overflow-hidden rounded-[6px] border border-slate-border/80 bg-[var(--surface)]">
-		<div class="border-b border-slate-border/60 p-6 text-center bg-[var(--surface)]">
+		<div class="border-b border-slate-border/60 p-4 text-center sm:p-6 bg-[var(--surface)]">
 			<h1 class="text-2xl font-semibold tracking-tight text-[var(--text)] md:text-3xl">Upload Video</h1>
 			<p class="mt-1 text-xs text-[var(--text-2)] md:text-sm">
 				Publish cinematic videos and stories to the Aurahub community.
 			</p>
 		</div>
 
-		<div class="flex justify-center border-b border-slate-border/60 p-4 sm:p-5 bg-[var(--bg)]">
-			<div class="flex w-full max-w-2xl rounded-[6px] border border-slate-border/60 bg-[var(--bg)] p-1.5">
+		<div class="flex justify-center border-b border-slate-border/60 p-3 sm:p-5 bg-[var(--bg)]">
+			<div class="grid w-full max-w-2xl grid-cols-3 gap-1 rounded-[6px] border border-slate-border/60 bg-[var(--bg)] p-1 sm:p-1.5">
 				<button
 					onclick={() => (uploadType = 'direct')}
-					class={`flex flex-1 items-center justify-center gap-2 rounded-[6px] py-2 text-xs sm:text-sm font-semibold transition-all ${uploadType === 'direct' ? 'bg-aura-lavender text-midnight-ink  font-semibold' : 'text-muted-silver hover:text-soft-ivory'}`}
+					class={`flex items-center justify-center gap-1 rounded-[6px] px-2 py-2 text-xs font-semibold whitespace-nowrap transition-all sm:gap-2 sm:text-sm ${uploadType === 'direct' ? 'bg-aura-lavender text-midnight-ink  font-semibold' : 'text-muted-silver hover:text-soft-ivory'}`}
 				>
-					<UploadCloud class="h-4 w-4" /> Direct Upload
+					<UploadCloud class="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
+					<span class="sm:hidden">Direct</span>
+					<span class="hidden sm:inline">Direct Upload</span>
 				</button>
 				<button
 					onclick={() => (uploadType = 'remote')}
-					class={`flex flex-1 items-center justify-center gap-2 rounded-[6px] py-2 text-xs sm:text-sm font-semibold transition-all ${uploadType === 'remote' ? 'bg-aura-lavender text-midnight-ink  font-semibold' : 'text-muted-silver hover:text-soft-ivory'}`}
+					class={`flex items-center justify-center gap-1 rounded-[6px] px-2 py-2 text-xs font-semibold whitespace-nowrap transition-all sm:gap-2 sm:text-sm ${uploadType === 'remote' ? 'bg-aura-lavender text-midnight-ink  font-semibold' : 'text-muted-silver hover:text-soft-ivory'}`}
 				>
-					<LinkIcon class="h-4 w-4" /> Remote URL
+					<LinkIcon class="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
+					<span class="sm:hidden">Remote</span>
+					<span class="hidden sm:inline">Remote URL</span>
 				</button>
 				<button
 					onclick={() => (uploadType = 'playlist')}
-					class={`flex flex-1 items-center justify-center gap-2 rounded-[6px] py-2 text-xs sm:text-sm font-semibold transition-all ${uploadType === 'playlist' ? 'bg-aura-lavender text-midnight-ink  font-semibold' : 'text-muted-silver hover:text-soft-ivory'}`}
+					class={`flex items-center justify-center gap-1 rounded-[6px] px-2 py-2 text-xs font-semibold whitespace-nowrap transition-all sm:gap-2 sm:text-sm ${uploadType === 'playlist' ? 'bg-aura-lavender text-midnight-ink  font-semibold' : 'text-muted-silver hover:text-soft-ivory'}`}
 				>
-					<ListVideo class="h-4 w-4" /> Bulk Batch
+					<ListVideo class="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
+					<span class="sm:hidden">Batch</span>
+					<span class="hidden sm:inline">Bulk Batch</span>
 				</button>
 			</div>
 		</div>
 
-		<Card.Content class="p-6 sm:p-8">
+		<Card.Content class="p-4 sm:p-8">
 			{#if success}
 				<div
 					class="animate-in zoom-in flex flex-col items-center justify-center py-12 text-center duration-150"
@@ -585,7 +591,7 @@
 					<p class="text-muted-foreground mb-8 max-w-md">
 						Your video has been successfully uploaded and is now processing.
 					</p>
-					<div class="flex gap-4">
+					<div class="flex flex-col-reverse gap-3 sm:flex-row sm:gap-4">
 						<Button variant="outline" class="rounded-[6px] px-6" onclick={reset}>
 							Upload Another
 						</Button>
@@ -707,7 +713,7 @@
 												</div>
 												<div class="min-w-0 flex-1">
 													<div class="flex items-center gap-2">
-														<p class="text-sm font-semibold text-foreground truncate max-w-[240px] sm:max-w-md" title={file.name}>
+														<p class="min-w-0 truncate text-sm font-semibold text-foreground" title={file.name}>
 															{file.name}
 														</p>
 														<span class="shrink-0 rounded-md border border-primary/30 bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-primary">
@@ -798,7 +804,7 @@
 							</div>
 						{/if}
 
-						<div class="grid grid-cols-2 gap-4">
+						<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
 							<div class="space-y-1.5">
 								<Label for="category">Category</Label>
 								<select
@@ -926,20 +932,20 @@
 					</div>
 
 					{#if isUploading}
-						<div class="rounded-[6px] border border-aura-lavender/30 bg-[var(--surface)] p-5 space-y-4">
-							<div class="flex items-center justify-between">
-								<div class="flex items-center gap-3">
-									<div class="flex h-10 w-10 items-center justify-center rounded-[6px] bg-aura-lavender/15 text-[var(--accent)]">
+						<div class="rounded-[6px] border border-aura-lavender/30 bg-[var(--surface)] p-4 sm:p-5 space-y-4">
+							<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+								<div class="flex min-w-0 items-center gap-3">
+									<div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-[6px] bg-aura-lavender/15 text-[var(--accent)]">
 										<UploadCloud class="h-5 w-5 animate-bounce" />
 									</div>
-									<div>
+									<div class="min-w-0 flex-1">
 										<p class="text-sm font-semibold text-[var(--text)]">{statusMessage}</p>
-										<p class="text-xs text-[var(--text-2)] truncate max-w-[220px] sm:max-w-md">
+										<p class="truncate text-xs text-[var(--text-2)]">
 											{file?.name || videoUrl}
 										</p>
 									</div>
 								</div>
-								<div class="flex items-center gap-3">
+								<div class="flex shrink-0 items-center justify-between gap-3 sm:justify-end">
 									<span class="font-mono text-2xl font-semibold text-[var(--accent)]">{uploadProgress}%</span>
 									<Button
 										type="button"
@@ -965,20 +971,20 @@
 							</div>
 
 							<!-- Metrics Grid: Uploaded of Total, Speed, and Estimated Time -->
-							<div class="grid grid-cols-3 gap-2 border-t border-slate-border/60 pt-3 text-xs">
+							<div class="grid grid-cols-1 gap-2 border-t border-slate-border/60 pt-3 text-xs sm:grid-cols-3">
 								<div class="space-y-0.5">
 									<span class="text-[var(--text-2)] block text-[11px] font-medium">Uploaded</span>
 									<span class="font-mono font-semibold text-[var(--text)]">
 										{formatBytes(uploadedBytes)} / {formatBytes(totalBytes || file?.size || 0)}
 									</span>
 								</div>
-								<div class="space-y-0.5 text-center">
+								<div class="space-y-0.5 sm:text-center">
 									<span class="text-[var(--text-2)] block text-[11px] font-medium">Upload Speed</span>
 									<span class="font-mono font-semibold text-[var(--text)]">
 										{formatSpeed(uploadSpeed)}
 									</span>
 								</div>
-								<div class="space-y-0.5 text-right">
+								<div class="space-y-0.5 sm:text-right">
 									<span class="text-[var(--text-2)] block text-[11px] font-medium">Time Remaining</span>
 									<span class="font-mono font-semibold text-[var(--text)]">
 										{formatEta(etaSeconds)}

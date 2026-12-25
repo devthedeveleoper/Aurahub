@@ -286,13 +286,13 @@
 						{#each playlistQuery.data.videos as video, i (video.id || video.fileId)}
 							{@const uname = video.uploader?.username || video.uploader_username || 'Unknown'}
 							{@const avatar = resolveAvatar(video.uploader?.avatar || video.uploader_avatar, uname)}
-							<div class="group flex min-w-0 items-center gap-3 py-3">
-								<span class="w-5 shrink-0 text-center text-xs tabular-nums text-[var(--text-2)]">{i + 1}</span>
+							<div class="group flex min-w-0 items-center gap-2 py-3 sm:gap-3">
+								<span class="hidden w-5 shrink-0 text-center text-xs tabular-nums text-[var(--text-2)] sm:inline-block">{i + 1}</span>
 								<a
 									href={`/watch/${video.fileId || video.id}?list=${playlistQuery.data.id}`}
-									class="flex min-w-0 flex-1 items-start gap-3"
+									class="flex min-w-0 flex-1 items-start gap-2.5 sm:gap-3"
 								>
-									<VideoThumbnail {video} class="aspect-video w-32 shrink-0 sm:w-40">
+									<VideoThumbnail {video} class="aspect-video w-24 shrink-0 sm:w-40">
 										{#if video.duration}
 											<span class="absolute right-1 bottom-1 rounded-[6px] bg-[#121416]/85 px-1.5 py-0.5 text-xs font-medium leading-4 tabular-nums text-[#eceef0]">
 												{formatDuration(video.duration)}

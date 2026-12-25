@@ -116,10 +116,10 @@
 		aria-modal="true"
 	>
 		<div
-			class="flex max-h-[85vh] w-full max-w-md flex-col overflow-hidden rounded-[6px] border border-slate-border/80 bg-[var(--surface)] text-[var(--text)]"
+			class="flex max-h-[85dvh] w-full max-w-md flex-col overflow-hidden rounded-[6px] border border-slate-border/80 bg-[var(--surface)] text-[var(--text)]"
 			transition:scale={{ duration: 200, start: 0.95 }}
 		>
-			<div class="sticky top-0 z-10 flex items-center justify-between border-b border-slate-border/60 bg-[var(--bg)] px-6 py-4">
+			<div class="sticky top-0 z-10 flex items-center justify-between border-b border-slate-border/60 bg-[var(--bg)] px-4 py-3.5 sm:px-6 sm:py-4">
 				<h2 class="text-lg font-semibold tracking-tight text-[var(--text)]">Save to playlist</h2>
 				<button
 					onclick={() => (isOpen = false)}
@@ -129,7 +129,7 @@
 				</button>
 			</div>
 
-			<div class="custom-scrollbar flex-1 overflow-y-auto p-6">
+			<div class="custom-scrollbar flex-1 overflow-y-auto p-4 sm:p-6">
 				{#if isLoading}
 					<div class="flex items-center justify-center py-8">
 						<Loader2 class="h-8 w-8 animate-spin text-[var(--accent)]" />
@@ -143,15 +143,15 @@
 								onclick={() => handleToggle(playlist)}
 								class="group flex w-full items-center justify-between rounded-[6px] p-3 text-left transition-colors hover:bg-slate-elevated/70"
 							>
-								<div class="flex items-center gap-3">
+								<div class="flex min-w-0 flex-1 items-center gap-3">
 									<div
-										class={`flex h-5 w-5 items-center justify-center rounded-[6px] border transition-all ${containsVideo[playlist.id] ? 'border-aura-lavender bg-aura-lavender' : 'border-slate-border/80 group-hover:border-aura-lavender/60'}`}
+										class={`flex h-5 w-5 shrink-0 items-center justify-center rounded-[6px] border transition-all ${containsVideo[playlist.id] ? 'border-aura-lavender bg-aura-lavender' : 'border-slate-border/80 group-hover:border-aura-lavender/60'}`}
 									>
 										{#if containsVideo[playlist.id]}
 											<Check class="text-[var(--accent-fg)] h-3.5 w-3.5 stroke-[3]" />
 										{/if}
 									</div>
-									<span class="max-w-[200px] truncate font-medium text-sm text-[var(--text)] sm:max-w-[260px]"
+									<span class="min-w-0 flex-1 truncate font-medium text-sm text-[var(--text)]"
 										>{playlist.title}</span
 									>
 								</div>
@@ -184,7 +184,7 @@
 						type="text"
 						bind:value={newPlaylistTitle}
 						placeholder="New playlist name..."
-						class="flex-1 rounded-[6px] border border-slate-border/80 bg-[var(--bg)] px-4 py-2 text-xs sm:text-sm text-[var(--text)] placeholder:text-muted-silver/50 transition-shadow focus:ring-2 focus:ring-aura-lavender focus:outline-none"
+						class="min-w-0 flex-1 rounded-[6px] border border-slate-border/80 bg-[var(--bg)] px-3 py-2 text-xs sm:px-4 sm:text-sm text-[var(--text)] placeholder:text-muted-silver/50 transition-shadow focus:ring-2 focus:ring-aura-lavender focus:outline-none"
 						required
 					/>
 					<button

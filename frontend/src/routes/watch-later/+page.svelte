@@ -127,7 +127,7 @@
 					class="group relative flex min-w-0 flex-col gap-3 rounded-[6px] sm:flex-row"
 				>
 					<VideoThumbnail {video} class="aspect-video w-full shrink-0 sm:w-60" />
-					<div class="min-w-0 flex-1 pr-9">
+					<div class="relative min-w-0 flex-1 pr-9">
 						<h3
 							class="line-clamp-2 text-sm font-semibold leading-snug text-[var(--text)] transition-colors duration-150 group-hover:text-[var(--accent)] sm:text-base"
 							title={video.title}

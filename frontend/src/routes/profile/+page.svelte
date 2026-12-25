@@ -270,7 +270,7 @@
 						</div>
 					{/if}
 					<label
-						class="absolute inset-0 flex cursor-pointer items-center justify-center bg-black/50 text-xs font-medium text-[#eceef0] opacity-0 transition-opacity duration-150 group-hover:opacity-100 {imageUploadMutation.isPending
+						class="absolute inset-0 flex cursor-pointer items-center justify-center bg-black/50 text-xs font-medium text-[#eceef0] opacity-0 transition-opacity duration-150 group-hover:opacity-100 [@media(hover:none)]:opacity-100 {imageUploadMutation.isPending
 							? 'cursor-not-allowed opacity-100'
 							: ''}"
 					>
@@ -301,7 +301,7 @@
 							class="h-14 w-14 rounded-full border border-[var(--border)] object-cover"
 						/>
 						<label
-							class="absolute inset-0 flex cursor-pointer items-center justify-center rounded-full bg-black/55 text-[10px] font-medium text-[#eceef0] opacity-0 transition-opacity duration-150 group-hover:opacity-100"
+							class="absolute inset-0 flex cursor-pointer items-center justify-center rounded-full bg-black/55 text-[10px] font-medium text-[#eceef0] opacity-0 transition-opacity duration-150 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
 						>
 							{#if !imageUploadMutation.isPending}
 								<span>Edit</span>

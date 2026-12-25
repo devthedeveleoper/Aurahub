@@ -334,7 +334,7 @@
 		<!-- Player -->
 		<div>
 			{#if videoQuery.isPending}
-				<Skeleton class="w-full {isTheaterMode ? 'h-[55vh] lg:h-[75vh]' : 'aspect-video'}" />
+				<Skeleton class="w-full {isTheaterMode ? 'h-[55dvh] lg:h-[75dvh]' : 'aspect-video'}" />
 			{:else if videoQuery.isError}
 				<div class="flex aspect-video w-full flex-col items-center justify-center rounded-[6px] border border-[var(--border)] bg-[var(--surface)] p-6 text-center" role="alert">
 					<h2 class="text-base font-semibold text-[var(--danger)]">Video unavailable</h2>
@@ -349,7 +349,7 @@
 			{:else if videoQuery.data}
 				<div
 					class="relative flex w-full items-center justify-center overflow-hidden rounded-[6px] bg-[#0a0b0d] {isTheaterMode
-						? 'h-[55vh] sm:h-[65vh] lg:h-[76vh] max-h-[840px]'
+						? 'h-[55dvh] sm:h-[65dvh] lg:h-[76dvh] max-h-[840px]'
 						: 'aspect-video'}"
 				>
 					{#if videoQuery.data.isAdult && !contentModeState.isAdult}
@@ -430,7 +430,7 @@
 					</div>
 
 					<div class="flex flex-col gap-3 border-b border-[var(--border)] pb-4 sm:flex-row sm:items-center sm:justify-between">
-						<div class="flex items-center gap-3 min-w-0">
+						<div class="flex flex-wrap items-center gap-3 min-w-0">
 							<a href={`/profile/${videoQuery.data.uploader.username}`} class="shrink-0">
 								<img
 									src={resolveAvatar(
@@ -441,7 +441,7 @@
 									class="h-9 w-9 rounded-full border border-[var(--border)] object-cover"
 								/>
 							</a>
-							<div class="min-w-0">
+							<div class="min-w-0 flex-1 sm:flex-initial">
 								<a
 									href={`/profile/${videoQuery.data.uploader.username}`}
 									class="block truncate text-sm font-semibold text-[var(--text)] hover:text-[var(--accent)]"
@@ -455,7 +455,7 @@
 							<Button
 								variant={isSubscribed ? 'secondary' : 'default'}
 								size="sm"
-								class="ml-1"
+								class="ml-1 shrink-0"
 								onclick={handleSubscribe}
 								disabled={subscribeMutation.isPending}
 							>

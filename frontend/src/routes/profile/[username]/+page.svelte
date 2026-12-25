@@ -159,7 +159,7 @@
 {:else}
 	<div class="space-y-6 pb-8">
 		{#if firstPage.user.banner}
-			<div class="aspect-[5/1] w-full overflow-hidden rounded-[6px] bg-[var(--surface)]">
+			<div class="aspect-[3/1] w-full overflow-hidden rounded-[6px] bg-[var(--surface)] sm:aspect-[5/1]">
 				<img
 					src={firstPage.user.banner}
 					alt={`${firstPage.user.username}'s banner`}

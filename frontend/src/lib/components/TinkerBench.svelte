@@ -195,7 +195,7 @@
 </script>
 
 <Dialog bind:open>
-	<DialogContent class="max-h-[90vh] overflow-y-auto rounded-[6px] border border-slate-border/80 bg-[var(--surface)] text-[var(--text)] sm:max-w-[620px]">
+	<DialogContent class="max-h-[90dvh] w-[calc(100vw-1.5rem)] overflow-y-auto rounded-[6px] border border-slate-border/80 bg-[var(--surface)] p-4 text-[var(--text)] sm:max-w-[620px] sm:p-6">
 		<DialogHeader class="border-b border-slate-border/60 pb-4">
 			<div class="flex items-center gap-2.5">
 				<div class="flex h-9 w-9 items-center justify-center rounded-[6px] bg-aura-lavender/10 text-[var(--accent)]">
@@ -391,7 +391,7 @@
 			<!-- Custom Thumbnail -->
 			<div class="space-y-2 border-t pt-3">
 				<Label class="text-xs font-semibold">Custom Thumbnail</Label>
-				<div class="flex items-center gap-4">
+				<div class="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:gap-4">
 					{#if thumbnailPreview}
 						<div class="bg-muted relative h-14 w-24 shrink-0 overflow-hidden rounded-[6px] border">
 							<img src={thumbnailPreview} alt="Thumbnail preview" class="h-full w-full object-cover" />
@@ -411,16 +411,16 @@
 						size="sm"
 						onclick={() => document.getElementById('modalThumbnail')?.click()}
 						disabled={updateMutation.isPending}
-						class="h-9 gap-1.5 text-xs font-medium"
+						class="h-9 max-w-full gap-1.5 text-xs font-medium"
 					>
-						<ImageIcon class="text-primary h-4 w-4" />
-						{thumbnailFile ? thumbnailFile.name : 'Choose New Thumbnail'}
+						<ImageIcon class="text-primary h-4 w-4 shrink-0" />
+						<span class="truncate">{thumbnailFile ? thumbnailFile.name : 'Choose New Thumbnail'}</span>
 					</Button>
 				</div>
 			</div>
 
 			<!-- Footer Buttons -->
-			<div class="flex justify-end gap-3 border-t border-slate-border/60 pt-4">
+			<div class="flex flex-wrap justify-end gap-2 border-t border-slate-border/60 pt-4 sm:gap-3">
 				<Button
 					type="button"
 					variant="outline"

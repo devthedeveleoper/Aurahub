@@ -230,7 +230,7 @@
 </script>
 
 <QueryClientProvider client={queryClient}>
-	<div class="flex min-h-screen flex-col bg-[var(--bg)] pb-14 text-[var(--text)] md:pb-0">
+	<div class="flex min-h-[100dvh] flex-col bg-[var(--bg)] pb-14 text-[var(--text)] md:pb-0">
 		<!-- System status banners (quiet, monochrome, sentence case) -->
 		{#if systemStatus?.maintenance_mode || systemStatus?.maintenanceMode}
 			<div class="border-b border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-center text-xs text-[var(--text)]">
@@ -350,7 +350,7 @@
 							<button
 								type="button"
 								onclick={handleToggleContentMode}
-								class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[6px] border px-2 text-xs font-medium whitespace-nowrap transition-colors duration-150 {contentModeState.isAdult
+								class="inline-flex h-8 cursor-pointer items-center gap-1 rounded-[6px] border px-1.5 text-xs font-medium whitespace-nowrap transition-colors duration-150 sm:gap-1.5 sm:px-2 {contentModeState.isAdult
 									? 'border-[var(--accent)] bg-[var(--bg)] text-[var(--accent)]'
 									: 'border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--hover)]'}"
 								title={contentModeState.isAdult
@@ -358,8 +358,10 @@
 									: 'Safe mode — click for 18+ mode'}
 								aria-label="Toggle content mode"
 							>
-								<ShieldCheck class="h-3.5 w-3.5" />
-								<span class="tabular-nums">{contentModeState.isAdult ? '18+' : 'Safe'}</span>
+								<ShieldCheck class="h-3.5 w-3.5 shrink-0" />
+								<span class="tabular-nums {contentModeState.isAdult ? '' : 'hidden sm:inline'}">
+									{contentModeState.isAdult ? '18+' : 'Safe'}
+								</span>
 							</button>
 						{/if}
 
@@ -420,7 +422,7 @@
 
 			<!-- Slim collapsible sidebar -->
 			<aside
-				class="fixed inset-y-14 left-0 z-40 w-[208px] shrink-0 overflow-y-auto border-r border-[var(--border)] bg-[var(--bg)] transition-transform duration-150 lg:sticky lg:top-14 lg:h-[calc(100vh-3.5rem)] lg:translate-x-0 {isSidebarOpen
+				class="fixed inset-y-14 left-0 z-40 w-[208px] shrink-0 overflow-y-auto border-r border-[var(--border)] bg-[var(--bg)] pb-16 transition-transform duration-150 md:pb-0 lg:sticky lg:top-14 lg:h-[calc(100dvh-3.5rem)] lg:translate-x-0 {isSidebarOpen
 					? 'translate-x-0'
 					: '-translate-x-full'} {isSidebarCollapsed ? 'lg:w-14' : 'lg:w-[208px]'}"
 			>

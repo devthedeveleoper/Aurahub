@@ -429,7 +429,7 @@
 
 <div class="space-y-6">
 	<!-- Settings -->
-	<div class="bg-muted/20 space-y-4 rounded-[6px] border p-6">
+	<div class="bg-muted/20 space-y-4 rounded-[6px] border p-4 sm:p-6">
 		<h3 class="flex items-center gap-2 text-lg font-semibold">
 			<ListVideo class="text-muted-foreground h-5 w-5" /> Shared Playlist Settings
 		</h3>
@@ -503,7 +503,7 @@
 
 	<!-- Queue -->
 	<div class="space-y-3">
-		<div class="flex items-end justify-between">
+		<div class="flex flex-wrap items-end justify-between gap-2">
 			<div>
 				<h3 class="text-lg font-semibold">Video Queue ({items.length})</h3>
 				<p class="text-muted-foreground text-xs">Enter video Title and Remote URLs, or import in bulk via JSON.</p>
@@ -639,7 +639,7 @@
 
 	{#if !isRunning && createdPlaylist && completedCount > 0}
 		<div
-			class="flex items-center justify-between rounded-[6px] border border-green-200 bg-green-50 p-4 text-green-700"
+			class="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-green-200 bg-green-50 p-4 text-green-700"
 		>
 			<span class="flex items-center gap-2 text-sm font-semibold"
 				><CheckCircle class="h-5 w-5" /> Playlist "{createdPlaylist.title || newPlaylistTitle}" is
@@ -682,9 +682,9 @@
 		aria-modal="true"
 	>
 		<div
-			class="bg-card animate-in fade-in zoom-in-95 w-full max-w-2xl overflow-hidden rounded-[6px] border duration-150"
+			class="bg-card animate-in fade-in zoom-in-95 flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-[6px] border duration-150"
 		>
-			<div class="flex items-center justify-between border-b px-6 py-4">
+			<div class="flex items-center justify-between gap-3 border-b px-4 py-3.5 sm:px-6 sm:py-4">
 				<div class="flex items-center gap-2.5">
 					<div class="flex h-9 w-9 items-center justify-center rounded-[6px] bg-primary/10 text-primary">
 						<FileJson class="h-5 w-5" />
@@ -705,7 +705,7 @@
 				</button>
 			</div>
 
-			<div class="space-y-4 p-6">
+			<div class="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
 				<!-- File upload & controls toolbar -->
 				<div class="flex flex-wrap items-center justify-between gap-3">
 					<input
@@ -803,7 +803,7 @@
 				{/if}
 			</div>
 
-			<div class="bg-muted/30 flex items-center justify-between border-t px-6 py-4">
+			<div class="bg-muted/30 flex flex-col gap-3 border-t px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-4">
 				<p class="text-muted-foreground text-xs">
 					{#if parsedData.count > 0}
 						Ready to populate {parsedData.count} video{parsedData.count === 1 ? '' : 's'}.

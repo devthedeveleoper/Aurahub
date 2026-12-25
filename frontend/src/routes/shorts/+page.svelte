@@ -82,7 +82,7 @@
 </svelte:head>
 
 <div
-	class="mx-auto h-[calc(100vh-8rem)] w-full max-w-[440px] snap-y snap-mandatory overflow-y-scroll rounded-[6px] border border-[var(--border)] bg-[#0a0b0d] [scrollbar-width:none] md:h-[calc(100vh-6rem)]"
+	class="mx-auto h-[calc(100dvh-8.5rem)] min-h-[360px] w-full max-w-[440px] snap-y snap-mandatory overflow-y-scroll rounded-[6px] border border-[var(--border)] bg-[#0a0b0d] [scrollbar-width:none] md:h-[calc(100dvh-6rem)]"
 	bind:this={containerRef}
 	onscroll={handleScroll}
 >

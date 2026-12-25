@@ -168,7 +168,7 @@
 	<!-- Autocomplete Dropdown -->
 	{#if isOpen}
 		<div
-			class="absolute top-full z-50 mt-1.5 max-h-[440px] w-full overflow-y-auto rounded-[6px] border border-[var(--border)] bg-[var(--bg)]"
+			class="absolute top-full z-50 mt-1.5 max-h-[min(440px,calc(100dvh-5rem))] w-full overflow-y-auto rounded-[6px] border border-[var(--border)] bg-[var(--bg)]"
 		>
 			<!-- Video suggestions -->
 			{#if videos.length > 0}

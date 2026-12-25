@@ -257,7 +257,7 @@
 									type="button"
 									onclick={() => handleDeleteComment(comment.id || comment._id)}
 									disabled={deleteCommentMutation.isPending}
-									class="cursor-pointer rounded-[6px] p-1 text-[var(--text-2)] opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-visible:opacity-100 hover:bg-[var(--surface)] hover:text-[var(--danger)]"
+									class="cursor-pointer rounded-[6px] p-1 text-[var(--text-2)] opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 hover:bg-[var(--surface)] hover:text-[var(--danger)]"
 									title="Delete comment"
 									aria-label="Delete comment"
 								>

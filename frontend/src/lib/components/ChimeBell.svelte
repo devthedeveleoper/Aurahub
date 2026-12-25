@@ -272,7 +272,7 @@
 <!-- Real-time Toast Banner -->
 {#if toastNotification}
 	<div
-		class="fixed top-16 right-4 z-[9999] flex w-full max-w-sm items-start gap-2.5 rounded-[6px] border border-[var(--border)] bg-[var(--bg)] p-3 text-[var(--text)]"
+		class="fixed top-16 right-3 left-3 z-[9999] flex items-start gap-2.5 rounded-[6px] border border-[var(--border)] bg-[var(--bg)] p-3 text-[var(--text)] sm:right-4 sm:left-auto sm:w-full sm:max-w-sm"
 		role="status"
 	>
 		<img
@@ -350,7 +350,7 @@
 	<!-- Dropdown Popover -->
 	{#if isOpen}
 		<div
-			class="absolute right-0 z-50 mt-1.5 w-80 overflow-hidden rounded-[6px] border border-[var(--border)] bg-[var(--bg)] text-[var(--text)] sm:w-96"
+			class="fixed top-14 right-2 left-2 z-50 mt-1.5 overflow-hidden rounded-[6px] border border-[var(--border)] bg-[var(--bg)] text-[var(--text)] sm:absolute sm:top-full sm:right-0 sm:left-auto sm:w-96"
 		>
 			<!-- Header -->
 			<div class="flex items-center justify-between border-b border-[var(--border)] bg-[var(--surface)] px-3 py-2.5">
@@ -490,7 +490,7 @@
 								<button
 									type="button"
 									onclick={(e) => handleDeleteNotification(e, n.id)}
-									class="cursor-pointer rounded-[6px] p-1 text-[var(--text-2)] opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-visible:opacity-100 hover:bg-[var(--hover)] hover:text-[var(--danger)]"
+									class="cursor-pointer rounded-[6px] p-1 text-[var(--text-2)] opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 hover:bg-[var(--hover)] hover:text-[var(--danger)]"
 									title="Dismiss"
 									aria-label="Dismiss notification"
 								>

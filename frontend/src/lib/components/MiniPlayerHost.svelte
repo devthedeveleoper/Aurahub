@@ -54,7 +54,7 @@
 	<!-- Single persistent iframe container: never reparented so Streamtape playback continues across navigation -->
 	<div
 		class={isDockedView
-			? 'fixed right-3 bottom-16 z-40 w-[300px] overflow-hidden rounded-[6px] border border-[var(--border)] bg-[var(--surface)] [view-transition-name:mini-player] sm:w-[340px] md:bottom-4'
+			? 'fixed right-3 bottom-16 z-40 w-[min(280px,calc(100vw-1.5rem))] overflow-hidden rounded-[6px] border border-[var(--border)] bg-[var(--surface)] [view-transition-name:mini-player] sm:w-[340px] md:bottom-4'
 			: 'fixed z-20 overflow-hidden rounded-[6px] bg-[#0a0b0d] [view-transition-name:mini-player]'}
 		style={!isDockedView && rect
 			? `top: ${rect.top}px; left: ${rect.left}px; width: ${rect.width}px; height: ${rect.height}px;`

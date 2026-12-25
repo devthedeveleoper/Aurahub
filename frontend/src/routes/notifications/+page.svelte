@@ -210,14 +210,14 @@
 							{/if}
 						</div>
 					</div>
-					<div class="flex shrink-0 items-center gap-2">
+					<div class="flex shrink-0 items-center gap-1.5 sm:gap-2">
 						{#if n.video?.thumbnailUrl}
-							<img src={n.video.thumbnailUrl} alt={n.video.title || 'Video'} class="h-10 w-[72px] rounded-[6px] object-cover" />
+							<img src={n.video.thumbnailUrl} alt={n.video.title || 'Video'} class="h-9 w-14 rounded-[6px] object-cover sm:h-10 sm:w-[72px]" />
 						{/if}
 						<button
 							type="button"
 							onclick={(e) => handleDeleteNotification(e, n.id)}
-							class="cursor-pointer rounded-[6px] p-1 text-[var(--text-2)] opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-visible:opacity-100 hover:bg-[var(--surface)] hover:text-[var(--danger)]"
+							class="cursor-pointer rounded-[6px] p-1 text-[var(--text-2)] opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 hover:bg-[var(--surface)] hover:text-[var(--danger)]"
 							title="Dismiss"
 							aria-label="Dismiss notification"
 						>

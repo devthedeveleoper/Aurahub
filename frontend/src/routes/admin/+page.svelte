@@ -670,7 +670,7 @@
 	<!-- Admin Panel Main Content -->
 	<div class="space-y-6">
 		<!-- Header Banner -->
-		<div class="relative overflow-hidden rounded-[6px] border border-amber-500/20 bg-[var(--surface)] p-6 md:p-8">
+		<div class="relative overflow-hidden rounded-[6px] border border-amber-500/20 bg-[var(--surface)] p-4 sm:p-6 md:p-8">
 			<div class="relative z-10 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 				<div class="space-y-1.5">
 					<div class="inline-flex items-center gap-2 rounded-[6px] border border-amber-500/30 bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-500">
@@ -728,21 +728,21 @@
 		{/if}
 
 		<!-- Navigation Tabs -->
-		<div class="hide-scrollbar flex items-center gap-2 overflow-x-auto border-b pb-1">
+		<div class="flex items-center gap-2 overflow-x-auto border-b pb-1">
 			<button
 				type="button"
 				onclick={() => (activeTab = 'overview')}
-				class="flex items-center gap-2 rounded-[6px] px-4 py-2.5 text-sm font-semibold transition-all {activeTab === 'overview' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
+				class="flex shrink-0 items-center gap-2 rounded-[6px] px-3.5 py-2 text-xs font-semibold whitespace-nowrap transition-all sm:px-4 sm:py-2.5 sm:text-sm {activeTab === 'overview' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
 			>
-				<Activity class="h-4 w-4" />
+				<Activity class="h-4 w-4 shrink-0" />
 				<span>Overview & KPIs</span>
 			</button>
 			<button
 				type="button"
 				onclick={() => (activeTab = 'videos')}
-				class="flex items-center gap-2 rounded-[6px] px-4 py-2.5 text-sm font-semibold transition-all {activeTab === 'videos' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
+				class="flex shrink-0 items-center gap-2 rounded-[6px] px-3.5 py-2 text-xs font-semibold whitespace-nowrap transition-all sm:px-4 sm:py-2.5 sm:text-sm {activeTab === 'videos' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
 			>
-				<Film class="h-4 w-4" />
+				<Film class="h-4 w-4 shrink-0" />
 				<span>Video Moderation</span>
 				{#if statsQuery.data?.videos?.total}
 					<span class="rounded-[6px] bg-background/20 px-2 py-0.5 text-xs font-semibold">
@@ -753,9 +753,9 @@
 			<button
 				type="button"
 				onclick={() => (activeTab = 'users')}
-				class="flex items-center gap-2 rounded-[6px] px-4 py-2.5 text-sm font-semibold transition-all {activeTab === 'users' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
+				class="flex shrink-0 items-center gap-2 rounded-[6px] px-3.5 py-2 text-xs font-semibold whitespace-nowrap transition-all sm:px-4 sm:py-2.5 sm:text-sm {activeTab === 'users' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
 			>
-				<Users class="h-4 w-4" />
+				<Users class="h-4 w-4 shrink-0" />
 				<span>User Directory</span>
 				{#if statsQuery.data?.users?.total}
 					<span class="rounded-[6px] bg-background/20 px-2 py-0.5 text-xs font-semibold">
@@ -766,9 +766,9 @@
 			<button
 				type="button"
 				onclick={() => (activeTab = 'operations')}
-				class="flex items-center gap-2 rounded-[6px] px-4 py-2.5 text-sm font-semibold transition-all {activeTab === 'operations' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
+				class="flex shrink-0 items-center gap-2 rounded-[6px] px-3.5 py-2 text-xs font-semibold whitespace-nowrap transition-all sm:px-4 sm:py-2.5 sm:text-sm {activeTab === 'operations' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
 			>
-				<Server class="h-4 w-4" />
+				<Server class="h-4 w-4 shrink-0" />
 				<span>Operations & Lifecycle</span>
 				{#if statsQuery.data?.streamtape?.needingRefresh > 0}
 					<span class="rounded-[6px] bg-amber-500/20 px-2 py-0.5 text-xs font-semibold text-amber-400">
@@ -779,9 +779,9 @@
 			<button
 				type="button"
 				onclick={() => (activeTab = 'killswitches')}
-				class="flex items-center gap-2 rounded-[6px] px-4 py-2.5 text-sm font-semibold transition-all {activeTab === 'killswitches' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
+				class="flex shrink-0 items-center gap-2 rounded-[6px] px-3.5 py-2 text-xs font-semibold whitespace-nowrap transition-all sm:px-4 sm:py-2.5 sm:text-sm {activeTab === 'killswitches' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}"
 			>
-				<Zap class="h-4 w-4 {countActiveKillSwitches(killSwitchesQuery.data) > 0 ? 'text-amber-400 fill-amber-400' : ''}" />
+				<Zap class="h-4 w-4 shrink-0 {countActiveKillSwitches(killSwitchesQuery.data) > 0 ? 'text-amber-400 fill-amber-400' : ''}" />
 				<span>Kill Switches & Superpowers</span>
 				{#if countActiveKillSwitches(killSwitchesQuery.data) > 0}
 					<span class="rounded-[6px] bg-destructive/30 border border-destructive/50 px-2 py-0.5 text-xs font-semibold text-destructive">
@@ -809,7 +809,7 @@
 					{@const s = statsQuery.data}
 					<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
 						<!-- Card 1: Users -->
-						<div class="group relative overflow-hidden rounded-[6px] border border-border/80 bg-card p-6 transition-all hover:border-[var(--accent)]">
+						<div class="group relative overflow-hidden rounded-[6px] border border-border/80 bg-card p-4 transition-all hover:border-[var(--accent)] sm:p-6">
 							<div class="flex items-center justify-between">
 								<span class="text-xs font-semibold text-muted-foreground">Registered Users</span>
 								<div class="rounded-[6px] bg-blue-500/10 p-2.5 text-blue-500">
@@ -824,7 +824,7 @@
 						</div>
 
 						<!-- Card 2: Videos -->
-						<div class="group relative overflow-hidden rounded-[6px] border border-border/80 bg-card p-6 transition-all hover:border-[var(--accent)]">
+						<div class="group relative overflow-hidden rounded-[6px] border border-border/80 bg-card p-4 transition-all hover:border-[var(--accent)] sm:p-6">
 							<div class="flex items-center justify-between">
 								<span class="text-xs font-semibold text-muted-foreground">Total Videos</span>
 								<div class="rounded-[6px] bg-purple-500/10 p-2.5 text-purple-500">
@@ -839,7 +839,7 @@
 						</div>
 
 						<!-- Card 3: Views & Plays -->
-						<div class="group relative overflow-hidden rounded-[6px] border border-border/80 bg-card p-6 transition-all hover:border-[var(--accent)]">
+						<div class="group relative overflow-hidden rounded-[6px] border border-border/80 bg-card p-4 transition-all hover:border-[var(--accent)] sm:p-6">
 							<div class="flex items-center justify-between">
 								<span class="text-xs font-semibold text-muted-foreground">Platform Views</span>
 								<div class="rounded-[6px] bg-amber-500/10 p-2.5 text-amber-500">
@@ -855,7 +855,7 @@
 						</div>
 
 						<!-- Card 4: Streamtape Health -->
-						<div class="group relative overflow-hidden rounded-[6px] border border-border/80 bg-card p-6 transition-all hover:border-[var(--accent)]">
+						<div class="group relative overflow-hidden rounded-[6px] border border-border/80 bg-card p-4 transition-all hover:border-[var(--accent)] sm:p-6">
 							<div class="flex items-center justify-between">
 								<span class="text-xs font-semibold text-muted-foreground">Streamtape Storage</span>
 								<div class="rounded-[6px] bg-rose-500/10 p-2.5 text-rose-500">
@@ -875,8 +875,8 @@
 					<!-- Visual Distribution Bars -->
 					<div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
 						<!-- Content Distribution Card -->
-						<div class="rounded-[6px] border border-border/80 bg-card p-6">
-							<div class="flex items-center justify-between mb-4">
+						<div class="rounded-[6px] border border-border/80 bg-card p-4 sm:p-6">
+							<div class="mb-4 flex flex-wrap items-center justify-between gap-2">
 								<h2 class="text-base font-semibold text-foreground">Content Classification Ratio</h2>
 								<span class="text-xs text-muted-foreground">Safe vs 18+ Content</span>
 							</div>
@@ -885,7 +885,7 @@
 									<div class="bg-emerald-500 transition-all duration-150" style="width: {getSafePct(s)}%"></div>
 									<div class="bg-rose-500 transition-all duration-150" style="width: {100 - getSafePct(s)}%"></div>
 								</div>
-								<div class="flex items-center justify-between text-xs font-semibold">
+								<div class="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
 									<span class="flex items-center gap-1.5 text-emerald-500">
 										<span class="h-2.5 w-2.5 rounded-full bg-emerald-500"></span>
 										General Safe: {s.videos.safe} ({getSafePct(s)}%)
@@ -899,8 +899,8 @@
 						</div>
 
 						<!-- Storage Renewal Health Card -->
-						<div class="rounded-[6px] border border-border/80 bg-card p-6">
-							<div class="flex items-center justify-between mb-4">
+						<div class="rounded-[6px] border border-border/80 bg-card p-4 sm:p-6">
+							<div class="mb-4 flex flex-wrap items-center justify-between gap-2">
 								<h2 class="text-base font-semibold text-foreground">Streamtape 28-Day Renewal Status</h2>
 								<span class="text-xs text-muted-foreground">Anti-Expiration Health</span>
 							</div>
@@ -909,7 +909,7 @@
 									<div class="bg-blue-500 transition-all duration-150" style="width: {getFreshPct(s)}%"></div>
 									<div class="bg-amber-500 transition-all duration-150" style="width: {100 - getFreshPct(s)}%"></div>
 								</div>
-								<div class="flex items-center justify-between text-xs font-semibold">
+								<div class="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
 									<span class="text-blue-400">Fresh / Active: {getFreshCount(s)} ({getFreshPct(s)}%)</span>
 									<span class="text-amber-400">Due Renewal (&gt;28d): {s.streamtape.needingRefresh} ({100 - getFreshPct(s)}%)</span>
 								</div>
@@ -1401,7 +1401,7 @@
 		{#if activeTab === 'operations'}
 			<div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
 				<!-- Streamtape Renewal Operations -->
-				<div class="rounded-[6px] border border-border/80 bg-card p-6 space-y-5">
+				<div class="space-y-5 rounded-[6px] border border-border/80 bg-card p-4 sm:p-6">
 					<div class="flex items-center gap-3">
 						<div class="rounded-[6px] bg-amber-500/15 p-2.5 text-amber-500">
 							<RefreshCw class="h-6 w-6" />
@@ -1415,7 +1415,7 @@
 					</div>
 
 					<div class="rounded-[6px] border border-border/60 bg-muted/20 p-4 space-y-3">
-						<div class="flex items-center justify-between text-xs font-semibold">
+						<div class="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
 							<span>Expiration Threshold (Days)</span>
 							<select
 								bind:value={refreshDaysThreshold}
@@ -1427,7 +1427,7 @@
 							</select>
 						</div>
 
-						<div class="flex items-center justify-between text-xs font-semibold">
+						<div class="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
 							<span>Batch Size Limit</span>
 							<select
 								bind:value={refreshBatchLimit}
@@ -1470,7 +1470,7 @@
 				</div>
 
 				<!-- Cache & Diagnostic Controls -->
-				<div class="rounded-[6px] border border-border/80 bg-card p-6 space-y-5">
+				<div class="space-y-5 rounded-[6px] border border-border/80 bg-card p-4 sm:p-6">
 					<div class="flex items-center gap-3">
 						<div class="rounded-[6px] bg-blue-500/15 p-2.5 text-blue-500">
 							<Server class="h-6 w-6" />
@@ -1485,7 +1485,7 @@
 
 					<div class="space-y-3">
 						<!-- Valkey Cache Flush -->
-						<div class="flex items-center justify-between rounded-[6px] border border-border/60 bg-muted/20 p-4">
+						<div class="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-border/60 bg-muted/20 p-3.5 sm:p-4">
 							<div class="space-y-0.5">
 								<p class="text-xs font-semibold text-foreground">API Microcache (Valkey)</p>
 								<p class="text-[11px] text-muted-foreground">Flushes search and feed query responses.</p>
@@ -1507,7 +1507,7 @@
 						</div>
 
 						<!-- OpenSearch Status -->
-						<div class="flex items-center justify-between rounded-[6px] border border-border/60 bg-muted/20 p-4">
+						<div class="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-border/60 bg-muted/20 p-3.5 sm:p-4">
 							<div class="space-y-0.5">
 								<p class="text-xs font-semibold text-foreground">OpenSearch Search Cluster</p>
 								<p class="text-[11px] text-muted-foreground">Fuzzy typo-tolerant full-text search indexing.</p>
@@ -1518,7 +1518,7 @@
 						</div>
 
 						<!-- PostgreSQL Database Status -->
-						<div class="flex items-center justify-between rounded-[6px] border border-border/60 bg-muted/20 p-4">
+						<div class="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-border/60 bg-muted/20 p-3.5 sm:p-4">
 							<div class="space-y-0.5">
 								<p class="text-xs font-semibold text-foreground">PostgreSQL (Aiven Cloud)</p>
 								<p class="text-[11px] text-muted-foreground">Trigram fuzzy index + relational persistence.</p>
@@ -1534,14 +1534,14 @@
 			<!-- Forager MongoDB Sync Worker -->
 			{#if true}
 				{@const fg = foragerQuery.data}
-				<div class="mt-6 rounded-[6px] border border-border/80 bg-card p-6 space-y-5">
+				<div class="mt-6 space-y-5 rounded-[6px] border border-border/80 bg-card p-4 sm:p-6">
 					<div class="flex flex-wrap items-start justify-between gap-4">
 						<div class="flex items-center gap-3">
 							<div class="rounded-[6px] bg-emerald-500/15 p-2.5 text-emerald-500">
 								<Database class="h-6 w-6" />
 							</div>
 							<div>
-								<div class="flex items-center gap-2">
+								<div class="flex flex-wrap items-center gap-2">
 									<h2 class="text-base font-semibold text-foreground">Forager — MongoDB Sync Worker</h2>
 									<span class="inline-flex items-center gap-1.5 rounded-[6px] px-2.5 py-0.5 text-[11px] font-semibold tracking-wide {foragerPhaseBadge(fg?.phase)}">
 										{#if fg?.running}
@@ -1666,7 +1666,7 @@
 			{/if}
 
 			<!-- Danger Zone: Wipe All Data -->
-			<div class="mt-6 rounded-[6px] border border-destructive/40 bg-destructive/5 p-6">
+			<div class="mt-6 rounded-[6px] border border-destructive/40 bg-destructive/5 p-4 sm:p-6">
 				<div class="mb-4 flex items-start justify-between gap-4">
 					<div class="space-y-1">
 						<div class="flex items-center gap-2 text-destructive">
@@ -1695,7 +1695,7 @@
 							placeholder="Type WIPE_ALL_DATA to confirm"
 							bind:value={wipeConfirmText}
 							disabled={isWipingAll}
-							class="max-w-xs rounded-[6px] border-destructive/40 bg-background font-mono text-xs"
+							class="w-full rounded-[6px] border-destructive/40 bg-background font-mono text-xs sm:max-w-xs"
 						/>
 						<Button
 							variant="destructive"
@@ -1744,7 +1744,7 @@
 			<div class="space-y-6">
 				<!-- Threat & Posture Header Banner -->
 				<div
-					class="relative overflow-hidden rounded-[6px] border p-6 transition-all duration-150 md:p-8 {countActiveKillSwitches(killSwitchesQuery.data) > 0 ? 'border-destructive/40 bg-[var(--surface)]' : 'border-emerald-500/30 bg-[var(--surface)]'}"
+					class="relative overflow-hidden rounded-[6px] border p-4 transition-all duration-150 sm:p-6 md:p-8 {countActiveKillSwitches(killSwitchesQuery.data) > 0 ? 'border-destructive/40 bg-[var(--surface)]' : 'border-emerald-500/30 bg-[var(--surface)]'}"
 				>
 					<div class="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
 						<div class="space-y-2">
@@ -1820,15 +1820,15 @@
 					<div class="grid grid-cols-1 gap-6 md:grid-cols-2">
 						<!-- Switch 1: Platform Maintenance Mode -->
 						<div
-							class="relative overflow-hidden rounded-[6px] border p-6 transition-all duration-150 {isMaintenanceActive ? 'border-destructive/60 bg-destructive/10' : 'border-border/80 bg-card'}"
+							class="relative overflow-hidden rounded-[6px] border p-4 transition-all duration-150 sm:p-6 {isMaintenanceActive ? 'border-destructive/60 bg-destructive/10' : 'border-border/80 bg-card'}"
 						>
-							<div class="flex items-start justify-between gap-4">
-								<div class="flex items-center gap-3.5">
-									<div class="rounded-[6px] p-3 {isMaintenanceActive ? 'bg-destructive/20 text-destructive' : 'bg-muted text-muted-foreground'}">
-										<Power class="h-6 w-6" />
+							<div class="flex flex-wrap items-start justify-between gap-3">
+								<div class="flex min-w-0 flex-1 items-center gap-3">
+									<div class="shrink-0 rounded-[6px] p-2.5 sm:p-3 {isMaintenanceActive ? 'bg-destructive/20 text-destructive' : 'bg-muted text-muted-foreground'}">
+										<Power class="h-5 w-5 sm:h-6 sm:w-6" />
 									</div>
-									<div>
-										<div class="flex items-center gap-2">
+									<div class="min-w-0">
+										<div class="flex flex-wrap items-center gap-2">
 											<h3 class="text-base font-semibold text-foreground">Platform Maintenance Mode</h3>
 											<span class="rounded-[6px] px-2 py-0.5 text-[10px] font-semibold {isMaintenanceActive ? 'bg-destructive/30 text-destructive border border-destructive/50' : 'bg-muted text-muted-foreground'}">
 												{isMaintenanceActive ? 'Armed (503)' : 'Standby'}
@@ -1862,15 +1862,15 @@
 							</p>
 
 							<div class="mt-5 space-y-2 rounded-[6px] border border-border/50 bg-background/50 p-3.5 text-[11px]">
-								<div class="flex items-center justify-between">
+								<div class="flex flex-wrap items-center justify-between gap-1">
 									<span class="text-muted-foreground font-medium">Impact Severity:</span>
 									<span class="font-semibold text-destructive">CRITICAL • Platform-wide</span>
 								</div>
-								<div class="flex items-center justify-between">
+								<div class="flex flex-wrap items-center justify-between gap-1">
 									<span class="text-muted-foreground font-medium">Enforcement Layer:</span>
 									<span class="font-mono text-emerald-400 font-semibold">Valkey Microcache &lt;1ms</span>
 								</div>
-								<div class="flex items-center justify-between">
+								<div class="flex flex-wrap items-center justify-between gap-1">
 									<span class="text-muted-foreground font-medium">Last Modified:</span>
 									<span class="text-foreground font-semibold">{formatDateTime(maintenance?.updated_at || maintenance?.updatedAt)} by {maintenance?.updated_by || maintenance?.updatedBy || 'system'}</span>
 								</div>
@@ -1879,15 +1879,15 @@
 
 						<!-- Switch 2: Emergency Upload Freeze -->
 						<div
-							class="relative overflow-hidden rounded-[6px] border p-6 transition-all duration-150 {isUploadsActive ? 'border-amber-500/60 bg-amber-500/10 shadow-amber-500/10' : 'border-border/80 bg-card'}"
+							class="relative overflow-hidden rounded-[6px] border p-4 transition-all duration-150 sm:p-6 {isUploadsActive ? 'border-amber-500/60 bg-amber-500/10 shadow-amber-500/10' : 'border-border/80 bg-card'}"
 						>
-							<div class="flex items-start justify-between gap-4">
-								<div class="flex items-center gap-3.5">
-									<div class="rounded-[6px] p-3 {isUploadsActive ? 'bg-amber-500/20 text-amber-500' : 'bg-muted text-muted-foreground'}">
-										<Upload class="h-6 w-6" />
+							<div class="flex flex-wrap items-start justify-between gap-3">
+								<div class="flex min-w-0 flex-1 items-center gap-3">
+									<div class="shrink-0 rounded-[6px] p-2.5 sm:p-3 {isUploadsActive ? 'bg-amber-500/20 text-amber-500' : 'bg-muted text-muted-foreground'}">
+										<Upload class="h-5 w-5 sm:h-6 sm:w-6" />
 									</div>
-									<div>
-										<div class="flex items-center gap-2">
+									<div class="min-w-0">
+										<div class="flex flex-wrap items-center gap-2">
 											<h3 class="text-base font-semibold text-foreground">Emergency Upload Freeze</h3>
 											<span class="rounded-[6px] px-2 py-0.5 text-[10px] font-semibold {isUploadsActive ? 'bg-amber-500/30 text-amber-500 border border-amber-500/50' : 'bg-muted text-muted-foreground'}">
 												{isUploadsActive ? 'Frozen' : 'Normal'}
@@ -1921,15 +1921,15 @@
 							</p>
 
 							<div class="mt-5 space-y-2 rounded-[6px] border border-border/50 bg-background/50 p-3.5 text-[11px]">
-								<div class="flex items-center justify-between">
+								<div class="flex flex-wrap items-center justify-between gap-1">
 									<span class="text-muted-foreground font-medium">Impact Severity:</span>
 									<span class="font-semibold text-amber-400">HIGH • Storage & Ingestion</span>
 								</div>
-								<div class="flex items-center justify-between">
+								<div class="flex flex-wrap items-center justify-between gap-1">
 									<span class="text-muted-foreground font-medium">Enforcement Layer:</span>
 									<span class="font-mono text-emerald-400 font-semibold">Valkey Microcache &lt;1ms</span>
 								</div>
-								<div class="flex items-center justify-between">
+								<div class="flex flex-wrap items-center justify-between gap-1">
 									<span class="text-muted-foreground font-medium">Last Modified:</span>
 									<span class="text-foreground font-semibold">{formatDateTime(uploads?.updated_at || uploads?.updatedAt)} by {uploads?.updated_by || uploads?.updatedBy || 'system'}</span>
 								</div>
@@ -1938,15 +1938,15 @@
 
 						<!-- Switch: Emergency Playback Freeze (Content Blackout) -->
 						<div
-							class="relative overflow-hidden rounded-[6px] border p-6 transition-all duration-150 {isStreamingActive ? 'border-rose-600/60 bg-rose-600/10 shadow-rose-600/10' : 'border-border/80 bg-card'}"
+							class="relative overflow-hidden rounded-[6px] border p-4 transition-all duration-150 sm:p-6 {isStreamingActive ? 'border-rose-600/60 bg-rose-600/10 shadow-rose-600/10' : 'border-border/80 bg-card'}"
 						>
-							<div class="flex items-start justify-between gap-4">
-								<div class="flex items-center gap-3.5">
-									<div class="rounded-[6px] p-3 {isStreamingActive ? 'bg-rose-600/20 text-rose-500' : 'bg-muted text-muted-foreground'}">
-										<Film class="h-6 w-6" />
+							<div class="flex flex-wrap items-start justify-between gap-3">
+								<div class="flex min-w-0 flex-1 items-center gap-3">
+									<div class="shrink-0 rounded-[6px] p-2.5 sm:p-3 {isStreamingActive ? 'bg-rose-600/20 text-rose-500' : 'bg-muted text-muted-foreground'}">
+										<Film class="h-5 w-5 sm:h-6 sm:w-6" />
 									</div>
-									<div>
-										<div class="flex items-center gap-2">
+									<div class="min-w-0">
+										<div class="flex flex-wrap items-center gap-2">
 											<h3 class="text-base font-semibold text-foreground">Emergency Playback Freeze</h3>
 											<span class="rounded-[6px] px-2 py-0.5 text-[10px] font-semibold {isStreamingActive ? 'bg-rose-600/30 text-rose-400 border border-rose-600/50' : 'bg-muted text-muted-foreground'}">
 												{isStreamingActive ? 'Blackout Active' : 'Normal'}
@@ -1980,15 +1980,15 @@
 							</p>
 
 							<div class="mt-5 space-y-2 rounded-[6px] border border-border/50 bg-background/50 p-3.5 text-[11px]">
-								<div class="flex items-center justify-between">
+								<div class="flex flex-wrap items-center justify-between gap-1">
 									<span class="text-muted-foreground font-medium">Impact Severity:</span>
 									<span class="font-semibold text-rose-500">CRITICAL • Playback & CDN Stream</span>
 								</div>
-								<div class="flex items-center justify-between">
+								<div class="flex flex-wrap items-center justify-between gap-1">
 									<span class="text-muted-foreground font-medium">Enforcement Layer:</span>
 									<span class="font-mono text-emerald-400 font-semibold">Valkey Microcache &lt;1ms</span>
 								</div>
-								<div class="flex items-center justify-between">
+								<div class="flex flex-wrap items-center justify-between gap-1">
 									<span class="text-muted-foreground font-medium">Last Modified:</span>
 									<span class="text-foreground font-semibold">{formatDateTime(streaming?.updated_at || streaming?.updatedAt)} by {streaming?.updated_by || streaming?.updatedBy || 'system'}</span>
 								</div>
@@ -1997,15 +1997,15 @@
 
 						<!-- Switch 3: Registration Lockdown -->
 						<div
-							class="relative overflow-hidden rounded-[6px] border p-6 transition-all duration-150 {isRegistrationActive ? 'border-cyan-500/60 bg-cyan-500/10 shadow-cyan-500/10' : 'border-border/80 bg-card'}"
+							class="relative overflow-hidden rounded-[6px] border p-4 transition-all duration-150 sm:p-6 {isRegistrationActive ? 'border-cyan-500/60 bg-cyan-500/10 shadow-cyan-500/10' : 'border-border/80 bg-card'}"
 						>
-							<div class="flex items-start justify-between gap-4">
-								<div class="flex items-center gap-3.5">
-									<div class="rounded-[6px] p-3 {isRegistrationActive ? 'bg-cyan-500/20 text-cyan-500' : 'bg-muted text-muted-foreground'}">
-										<Lock class="h-6 w-6" />
+							<div class="flex flex-wrap items-start justify-between gap-3">
+								<div class="flex min-w-0 flex-1 items-center gap-3">
+									<div class="shrink-0 rounded-[6px] p-2.5 sm:p-3 {isRegistrationActive ? 'bg-cyan-500/20 text-cyan-500' : 'bg-muted text-muted-foreground'}">
+										<Lock class="h-5 w-5 sm:h-6 sm:w-6" />
 									</div>
-									<div>
-										<div class="flex items-center gap-2">
+									<div class="min-w-0">
+										<div class="flex flex-wrap items-center gap-2">
 											<h3 class="text-base font-semibold text-foreground">Registration Lockdown</h3>
 											<span class="rounded-[6px] px-2 py-0.5 text-[10px] font-semibold {isRegistrationActive ? 'bg-cyan-500/30 text-cyan-400 border border-cyan-500/50' : 'bg-muted text-muted-foreground'}">
 												{isRegistrationActive ? 'Locked' : 'Open'}
@@ -2039,14 +2039,14 @@
 							</p>
 
 							<div class="mt-5 space-y-2 rounded-[6px] border border-border/50 bg-background/50 p-3.5 text-[11px]">
-								<div class="flex items-center justify-between">
+								<div class="flex flex-wrap items-center justify-between gap-1">
 									<span class="text-muted-foreground font-medium">Impact Severity:</span>
 									<span class="font-semibold text-cyan-400">MODERATE • User Onboarding</span>
 								</div>
 								<div class="flex items-center justify-between">
 									<span class="text-muted-foreground font-mono text-emerald-400 font-semibold">Valkey Microcache &lt;1ms</span>
 								</div>
-								<div class="flex items-center justify-between">
+								<div class="flex flex-wrap items-center justify-between gap-1">
 									<span class="text-muted-foreground font-medium">Last Modified:</span>
 									<span class="text-foreground font-semibold">{formatDateTime(reg?.updated_at || reg?.updatedAt)} by {reg?.updated_by || reg?.updatedBy || 'system'}</span>
 								</div>
@@ -2055,15 +2055,15 @@
 
 						<!-- Switch 4: Commenting Freeze -->
 						<div
-							class="relative overflow-hidden rounded-[6px] border p-6 transition-all duration-150 {isCommentsActive ? 'border-purple-500/60 bg-purple-500/10 shadow-purple-500/10' : 'border-border/80 bg-card'}"
+							class="relative overflow-hidden rounded-[6px] border p-4 transition-all duration-150 sm:p-6 {isCommentsActive ? 'border-purple-500/60 bg-purple-500/10 shadow-purple-500/10' : 'border-border/80 bg-card'}"
 						>
-							<div class="flex items-start justify-between gap-4">
-								<div class="flex items-center gap-3.5">
-									<div class="rounded-[6px] p-3 {isCommentsActive ? 'bg-purple-500/20 text-purple-400' : 'bg-muted text-muted-foreground'}">
-										<MessageSquare class="h-6 w-6" />
+							<div class="flex flex-wrap items-start justify-between gap-3">
+								<div class="flex min-w-0 flex-1 items-center gap-3">
+									<div class="shrink-0 rounded-[6px] p-2.5 sm:p-3 {isCommentsActive ? 'bg-purple-500/20 text-purple-400' : 'bg-muted text-muted-foreground'}">
+										<MessageSquare class="h-5 w-5 sm:h-6 sm:w-6" />
 									</div>
-									<div>
-										<div class="flex items-center gap-2">
+									<div class="min-w-0">
+										<div class="flex flex-wrap items-center gap-2">
 											<h3 class="text-base font-semibold text-foreground">Commenting Freeze</h3>
 											<span class="rounded-[6px] px-2 py-0.5 text-[10px] font-semibold {isCommentsActive ? 'bg-purple-500/30 text-purple-400 border border-purple-500/50' : 'bg-muted text-muted-foreground'}">
 												{isCommentsActive ? 'Frozen' : 'Active'}
@@ -2097,15 +2097,15 @@
 							</p>
 
 							<div class="mt-5 space-y-2 rounded-[6px] border border-border/50 bg-background/50 p-3.5 text-[11px]">
-								<div class="flex items-center justify-between">
+								<div class="flex flex-wrap items-center justify-between gap-1">
 									<span class="text-muted-foreground font-medium">Impact Severity:</span>
 									<span class="font-semibold text-purple-400">MODERATE • Community Interactivity</span>
 								</div>
-								<div class="flex items-center justify-between">
+								<div class="flex flex-wrap items-center justify-between gap-1">
 									<span class="text-muted-foreground font-medium">Enforcement Layer:</span>
 									<span class="font-mono text-emerald-400 font-semibold">Valkey Microcache &lt;1ms</span>
 								</div>
-								<div class="flex items-center justify-between">
+								<div class="flex flex-wrap items-center justify-between gap-1">
 									<span class="text-muted-foreground font-medium">Last Modified:</span>
 									<span class="text-foreground font-semibold">{formatDateTime(comments?.updated_at || comments?.updatedAt)} by {comments?.updated_by || comments?.updatedBy || 'system'}</span>
 								</div>

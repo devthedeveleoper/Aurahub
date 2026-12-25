@@ -34,13 +34,13 @@
 
 {#if isOpen}
 	<div
-		class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--bg)] animate-in fade-in-0 duration-150"
+		class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[var(--bg)] p-4 animate-in fade-in-0 duration-150"
 		role="dialog"
 		aria-modal="true"
 		aria-labelledby="consent-title"
 	>
 		<div
-			class="relative w-full max-w-lg rounded-[6px] border border-slate-border/80 bg-[var(--surface)] p-6 sm:p-8 text-[var(--text)]"
+			class="relative my-auto max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-[6px] border border-slate-border/80 bg-[var(--surface)] p-5 sm:p-8 text-[var(--text)]"
 		>
 			<!-- Close Icon Button -->
 			<button

@@ -189,7 +189,7 @@
 	<title>Channel Analytics - Aurahub</title>
 </svelte:head>
 
-<div class="mx-auto max-w-[1400px] space-y-8 px-4 py-6 sm:px-6 md:py-8">
+<div class="mx-auto max-w-[1400px] space-y-6 py-2 sm:space-y-8 sm:py-4">
 	<!-- Top Bar / Header -->
 	<div class="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
 		<div class="flex items-center gap-4">
@@ -334,7 +334,7 @@
 			<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
 				<!-- KPI 1: Views -->
 				<div
-					class="group relative overflow-hidden rounded-[6px] border border-border/80 bg-card p-6 transition-all duration-150 hover:border-[var(--accent)]"
+					class="group relative overflow-hidden rounded-[6px] border border-border/80 bg-card p-4 transition-all duration-150 hover:border-[var(--accent)] sm:p-6"
 				>
 					<div class="flex items-center justify-between">
 						<span class="text-xs font-semibold text-muted-foreground"
@@ -360,7 +360,7 @@
 
 				<!-- KPI 2: Subscribers -->
 				<div
-					class="group relative overflow-hidden rounded-[6px] border border-border/80 bg-card p-6 transition-all duration-150 hover:border-[var(--accent)]"
+					class="group relative overflow-hidden rounded-[6px] border border-border/80 bg-card p-4 transition-all duration-150 hover:border-[var(--accent)] sm:p-6"
 				>
 					<div class="flex items-center justify-between">
 						<span class="text-xs font-semibold text-muted-foreground"
@@ -383,7 +383,7 @@
 
 				<!-- KPI 3: Likes -->
 				<div
-					class="group relative overflow-hidden rounded-[6px] border border-border/80 bg-card p-6 transition-all duration-150 hover:border-[var(--accent)]"
+					class="group relative overflow-hidden rounded-[6px] border border-border/80 bg-card p-4 transition-all duration-150 hover:border-[var(--accent)] sm:p-6"
 				>
 					<div class="flex items-center justify-between">
 						<span class="text-xs font-semibold text-muted-foreground"
@@ -410,7 +410,7 @@
 
 				<!-- KPI 4: Engagement & Comments -->
 				<div
-					class="group relative overflow-hidden rounded-[6px] border border-border/80 bg-card p-6 transition-all duration-150 hover:border-[var(--accent)]"
+					class="group relative overflow-hidden rounded-[6px] border border-border/80 bg-card p-4 transition-all duration-150 hover:border-[var(--accent)] sm:p-6"
 				>
 					<div class="flex items-center justify-between">
 						<span class="text-xs font-semibold text-muted-foreground"
@@ -435,7 +435,7 @@
 			</div>
 
 			<!-- 2. Interactive Activity Trends Chart -->
-			<div class="relative overflow-hidden rounded-[6px] border border-border/80 bg-card p-6">
+			<div class="relative overflow-hidden rounded-[6px] border border-border/80 bg-card p-4 sm:p-6">
 				<!-- Chart Header & Mode Controls -->
 				<div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 					<div>
@@ -451,11 +451,11 @@
 					</div>
 
 					<!-- Metric Tabs for Chart -->
-					<div class="flex items-center rounded-[6px] border border-border/80 bg-muted/30 p-1">
+					<div class="flex flex-wrap items-center rounded-[6px] border border-border/80 bg-muted/30 p-1">
 						<button
 							type="button"
 							onclick={() => (activeChartMetric = 'views')}
-							class="flex items-center gap-1.5 rounded-[6px] px-3 py-1 text-xs font-semibold transition-all {activeChartMetric === 'views' ? 'bg-violet-600 text-white' : 'text-muted-foreground hover:text-foreground'}"
+							class="flex items-center gap-1.5 rounded-[6px] px-2.5 py-1 text-xs font-semibold transition-all sm:px-3 {activeChartMetric === 'views' ? 'bg-violet-600 text-white' : 'text-muted-foreground hover:text-foreground'}"
 						>
 							<Eye class="h-3.5 w-3.5" />
 							<span>Views</span>
@@ -463,7 +463,7 @@
 						<button
 							type="button"
 							onclick={() => (activeChartMetric = 'likes')}
-							class="flex items-center gap-1.5 rounded-[6px] px-3 py-1 text-xs font-semibold transition-all {activeChartMetric === 'likes' ? 'bg-rose-600 text-white' : 'text-muted-foreground hover:text-foreground'}"
+							class="flex items-center gap-1.5 rounded-[6px] px-2.5 py-1 text-xs font-semibold transition-all sm:px-3 {activeChartMetric === 'likes' ? 'bg-rose-600 text-white' : 'text-muted-foreground hover:text-foreground'}"
 						>
 							<ThumbsUp class="h-3.5 w-3.5" />
 							<span>Likes</span>
@@ -471,7 +471,7 @@
 						<button
 							type="button"
 							onclick={() => (activeChartMetric = 'combined')}
-							class="flex items-center gap-1.5 rounded-[6px] px-3 py-1 text-xs font-semibold transition-all {activeChartMetric === 'combined' ? 'bg-emerald-600 text-white' : 'text-muted-foreground hover:text-foreground'}"
+							class="flex items-center gap-1.5 rounded-[6px] px-2.5 py-1 text-xs font-semibold transition-all sm:px-3 {activeChartMetric === 'combined' ? 'bg-emerald-600 text-white' : 'text-muted-foreground hover:text-foreground'}"
 						>
 							<Layers class="h-3.5 w-3.5" />
 							<span>Combined</span>
@@ -480,7 +480,8 @@
 				</div>
 
 				<!-- SVG Chart Display Container -->
-				<div class="relative w-full">
+				<div class="overflow-x-auto pb-1">
+				<div class="relative min-w-[520px] sm:min-w-0">
 					<svg
 						viewBox="0 0 {svgWidth} {svgHeight}"
 						class="h-64 w-full select-none overflow-visible sm:h-72"
@@ -650,16 +651,17 @@
 						</div>
 					{/if}
 				</div>
+				</div>
 
 				<!-- Chart Footer Insights -->
 				<div
-					class="mt-4 flex flex-wrap items-center justify-between border-t border-border/60 pt-4 text-xs text-muted-foreground"
+					class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-4 text-xs text-muted-foreground"
 				>
 					<div class="flex items-center gap-2">
-						<Calendar class="h-3.5 w-3.5" />
+						<Calendar class="h-3.5 w-3.5 shrink-0" />
 						<span>Displaying {timeSeriesData.length} consecutive days of channel data</span>
 					</div>
-					<div class="flex items-center gap-4">
+					<div class="flex flex-wrap items-center gap-3 sm:gap-4">
 						<span class="flex items-center gap-1.5 text-violet-400 font-medium">
 							<span class="h-2 w-2 rounded-full bg-violet-500"></span>
 							Views in Period: {formatNumber(period.viewInteractions)}
@@ -676,9 +678,9 @@
 			<div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
 				<!-- Column 1 & 2: Top Performing Videos Table -->
 				<div
-					class="rounded-[6px] border border-border/80 bg-card p-6 lg:col-span-2"
+					class="rounded-[6px] border border-border/80 bg-card p-4 sm:p-6 lg:col-span-2"
 				>
-					<div class="mb-5 flex items-center justify-between">
+					<div class="mb-5 flex flex-wrap items-center justify-between gap-2">
 						<div>
 							<h2 class="text-lg font-semibold text-foreground">Top Performing Content</h2>
 							<p class="text-muted-foreground text-xs">
@@ -707,9 +709,9 @@
 									<tr class="border-b border-border/60 text-xs font-semibold text-muted-foreground">
 										<th class="pb-3 pr-2 w-10">#</th>
 										<th class="pb-3 pr-4">Video Details</th>
-										<th class="pb-3 pr-4 text-right">Views</th>
-										<th class="pb-3 pr-4 text-right">Likes</th>
-										<th class="pb-3 text-right">Engagement</th>
+										<th class="pb-3 pr-4 text-right whitespace-nowrap">Views</th>
+										<th class="pb-3 pr-4 text-right whitespace-nowrap">Likes</th>
+										<th class="pb-3 text-right whitespace-nowrap">Engagement</th>
 									</tr>
 								</thead>
 								<tbody class="divide-y divide-border/40">
@@ -738,7 +740,7 @@
 											</td>
 
 											<!-- Thumbnail & Title -->
-											<td class="py-3.5 pr-4">
+											<td class="min-w-[220px] py-3.5 pr-4">
 												<div class="flex items-center gap-3">
 													<a
 														href={`/watch/${video.fileId || video.id}`}
@@ -778,13 +780,13 @@
 											</td>
 
 											<!-- Views Column -->
-											<td class="py-3.5 pr-4 text-right">
+											<td class="py-3.5 pr-4 text-right whitespace-nowrap">
 												<div class="font-semibold text-foreground">{formatNumber(video.views)}</div>
 												<div class="text-[11px] text-muted-foreground">{viewsPct}% of total</div>
 											</td>
 
 											<!-- Likes Column -->
-											<td class="py-3.5 pr-4 text-right font-medium text-foreground">
+											<td class="py-3.5 pr-4 text-right font-medium whitespace-nowrap text-foreground">
 												<div class="flex items-center justify-end gap-1 text-xs">
 													<ThumbsUp class="h-3 w-3 text-rose-500" />
 													<span>{formatNumber(video.likesCount)}</span>
@@ -796,7 +798,7 @@
 											</td>
 
 											<!-- Engagement Rate -->
-											<td class="py-3.5 text-right">
+											<td class="py-3.5 text-right whitespace-nowrap">
 												<span
 													class="inline-block rounded-[6px] px-2 py-0.5 text-[11px] font-semibold {engRatio >= 5 ? 'bg-emerald-500/15 text-emerald-500' : engRatio >= 2 ? 'bg-amber-500/15 text-amber-500' : 'bg-muted text-muted-foreground'}"
 												>
@@ -814,7 +816,7 @@
 				<!-- Column 3: Category Distribution & Audience Insights -->
 				<div class="space-y-6">
 					<!-- Category Distribution Card -->
-					<div class="rounded-[6px] border border-border/80 bg-card p-6">
+					<div class="rounded-[6px] border border-border/80 bg-card p-4 sm:p-6">
 						<div class="mb-4 flex items-center justify-between">
 							<div>
 								<h2 class="text-base font-semibold text-foreground">Content Breakdown</h2>
@@ -860,7 +862,7 @@
 
 					<!-- Channel Milestone / Growth Tips Card -->
 					<div
-						class="rounded-[6px] border border-border/80 bg-[var(--surface)] p-6"
+						class="rounded-[6px] border border-border/80 bg-[var(--surface)] p-4 sm:p-6"
 					>
 						<div class="flex items-center gap-3">
 							<div class="rounded-[6px] bg-amber-500/15 p-2.5 text-amber-500">
