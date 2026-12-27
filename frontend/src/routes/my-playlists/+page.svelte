@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { fetchApi } from '#lib/postbox';
+	import VideoThumbnail from '#lib/components/StampFrame.svelte';
 	import { ListVideo, Plus, Trash2 } from 'lucide-svelte';
 	import { createQuery, createMutation, useQueryClient } from '@tanstack/svelte-query';
 	import { Skeleton } from '#lib/components/ui/skeleton';
@@ -130,6 +131,11 @@
 					<div class="relative aspect-video w-full overflow-hidden rounded-[6px] bg-[var(--surface)]">
 						{#if playlist.thumbnail}
 							<img src={playlist.thumbnail} alt={playlist.title} class="h-full w-full object-cover" />
+						{:else if playlist.firstVideoId}
+							<VideoThumbnail
+								video={{ id: playlist.firstVideoId, fileId: playlist.firstVideoId, title: playlist.title }}
+								class="h-full w-full"
+							/>
 						{:else}
 							<div class="flex h-full w-full items-center justify-center text-[var(--text-2)]">
 								<ListVideo class="h-6 w-6" />

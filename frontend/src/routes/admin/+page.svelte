@@ -356,6 +356,59 @@
 		}
 	}
 
+	// === TMDB Enrichment & Backfill ===
+	interface TmdbStatus {
+		configured: boolean;
+		credentialMode: string;
+		videos: { total: number; matched: number; pending: number; notFound: number };
+		playlists: { total: number; matched: number; pending: number; notFound: number };
+	}
+
+	const tmdbStatusQuery = createQuery<TmdbStatus>(
+		() => ({
+			queryKey: ['admin', 'tmdb-status'],
+			queryFn: async () => await fetchApi('/admin/tmdb/status'),
+			enabled: !!userState.user?.isAdmin && activeTab === 'operations'
+		}),
+		() => queryClient
+	);
+
+	let tmdbBackfillLimit = $state(25);
+	let tmdbBackfillForce = $state(false);
+	let isRunningTmdbBackfill = $state(false);
+	let tmdbBackfillLogs = $state<string[]>([]);
+
+	async function runTmdbBackfill() {
+		isRunningTmdbBackfill = true;
+		tmdbBackfillLogs = [
+			`[${new Date().toLocaleTimeString()}] Starting TMDB backfill (limit=${tmdbBackfillLimit}, force=${tmdbBackfillForce})...`
+		];
+		try {
+			const res = await fetchApi(
+				`/admin/actions/tmdb-backfill?limit=${tmdbBackfillLimit}&force=${tmdbBackfillForce}`,
+				{ method: 'POST' }
+			);
+			const s = res?.summary;
+			if (s) {
+				tmdbBackfillLogs = [
+					...tmdbBackfillLogs,
+					`[${new Date().toLocaleTimeString()}] Videos: ${s.videos.matched} matched, ${s.videos.notFound} not found, ${s.videos.failed} failed (${s.videos.processed} checked)`,
+					`[${new Date().toLocaleTimeString()}] Playlists: ${s.playlists.matched} matched, ${s.playlists.notFound} not found, ${s.playlists.failed} failed (${s.playlists.processed} checked)`
+				];
+			}
+			showToast(res?.message || 'TMDB backfill finished.');
+			queryClient.invalidateQueries({ queryKey: ['admin', 'tmdb-status'] });
+		} catch (err: any) {
+			tmdbBackfillLogs = [
+				...tmdbBackfillLogs,
+				`[${new Date().toLocaleTimeString()}] ERROR: ${err.message || 'TMDB backfill failed'}`
+			];
+			showToast(err.message || 'TMDB backfill failed', 'error');
+		} finally {
+			isRunningTmdbBackfill = false;
+		}
+	}
+
 	// === Forager Sync Controls ===
 	interface ForagerStatus {
 		enabled: boolean;
@@ -1530,6 +1583,112 @@
 					</div>
 				</div>
 			</div>
+
+			<!-- TMDB Metadata Enrichment -->
+			{#if true}
+				{@const tm = tmdbStatusQuery.data}
+				<div class="mt-6 space-y-5 rounded-[6px] border border-border/80 bg-card p-4 sm:p-6">
+					<div class="flex flex-wrap items-start justify-between gap-4">
+						<div class="flex items-center gap-3">
+							<div class="rounded-[6px] bg-sky-500/15 p-2.5 text-sky-400">
+								<Film class="h-6 w-6" />
+							</div>
+							<div>
+								<div class="flex flex-wrap items-center gap-2">
+									<h2 class="text-base font-semibold text-foreground">TMDB Metadata Enrichment</h2>
+									<span class="inline-flex items-center gap-1.5 rounded-[6px] px-2.5 py-0.5 text-[11px] font-semibold {tm?.configured ? 'bg-emerald-500/15 text-emerald-400' : 'bg-zinc-500/15 text-zinc-400'}">
+										{tm ? (tm.configured ? tm.credentialMode : 'not configured') : 'loading'}
+									</span>
+								</div>
+								<p class="text-xs text-muted-foreground">
+									Non-adult videos and playlists only. Sets canonical TMDB title, description, 16:9 thumbnail, tags, ratings, genres, cast, and episode info.
+								</p>
+							</div>
+						</div>
+					</div>
+
+					{#if tm && !tm.configured}
+						<div class="rounded-[6px] border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-300">
+							Set <code>TMDB_READ_TOKEN</code> (recommended) or <code>TMDB_API_KEY</code> on the Rust backend to enable automatic enrichment and backfill.
+						</div>
+					{/if}
+
+					<div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+						<div class="rounded-[6px] border border-border/60 bg-muted/20 p-3">
+							<p class="text-[11px] text-muted-foreground">Videos Matched</p>
+							<p class="mt-0.5 text-sm font-semibold text-emerald-400">{formatNumber(tm?.videos.matched)}</p>
+						</div>
+						<div class="rounded-[6px] border border-border/60 bg-muted/20 p-3">
+							<p class="text-[11px] text-muted-foreground">Videos Pending</p>
+							<p class="mt-0.5 text-sm font-semibold text-amber-400">{formatNumber(tm?.videos.pending)}</p>
+						</div>
+						<div class="rounded-[6px] border border-border/60 bg-muted/20 p-3">
+							<p class="text-[11px] text-muted-foreground">Videos Unmatched</p>
+							<p class="mt-0.5 text-sm font-semibold text-foreground">{formatNumber(tm?.videos.notFound)}</p>
+						</div>
+						<div class="rounded-[6px] border border-border/60 bg-muted/20 p-3">
+							<p class="text-[11px] text-muted-foreground">Playlists Matched</p>
+							<p class="mt-0.5 text-sm font-semibold text-emerald-400">{formatNumber(tm?.playlists.matched)}</p>
+						</div>
+						<div class="rounded-[6px] border border-border/60 bg-muted/20 p-3">
+							<p class="text-[11px] text-muted-foreground">Playlists Pending</p>
+							<p class="mt-0.5 text-sm font-semibold text-amber-400">{formatNumber(tm?.playlists.pending)}</p>
+						</div>
+						<div class="rounded-[6px] border border-border/60 bg-muted/20 p-3">
+							<p class="text-[11px] text-muted-foreground">Playlists Unmatched</p>
+							<p class="mt-0.5 text-sm font-semibold text-foreground">{formatNumber(tm?.playlists.notFound)}</p>
+						</div>
+					</div>
+
+					<div class="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-border/60 bg-muted/20 p-4">
+						<div class="flex flex-wrap items-center gap-4 text-xs">
+							<label class="flex items-center gap-2 font-semibold">
+								<span>Batch size</span>
+								<select
+									bind:value={tmdbBackfillLimit}
+									class="rounded-[6px] border border-border bg-background px-2.5 py-1 text-xs"
+								>
+									<option value={10}>10</option>
+									<option value={25}>25</option>
+									<option value={50}>50</option>
+									<option value={100}>100</option>
+								</select>
+							</label>
+							<label class="flex cursor-pointer items-center gap-2 font-medium text-foreground">
+								<input
+									type="checkbox"
+									bind:checked={tmdbBackfillForce}
+									class="h-4 w-4 rounded border-border accent-primary"
+								/>
+								Force re-match all
+							</label>
+						</div>
+
+						<Button
+							size="sm"
+							onclick={runTmdbBackfill}
+							disabled={isRunningTmdbBackfill || !tm?.configured}
+							class="rounded-[6px] text-xs font-semibold"
+						>
+							{#if isRunningTmdbBackfill}
+								<Loader2 class="mr-1.5 h-3.5 w-3.5 animate-spin" />
+								Running Backfill...
+							{:else}
+								<RefreshCw class="mr-1.5 h-3.5 w-3.5" />
+								Run TMDB Backfill
+							{/if}
+						</Button>
+					</div>
+
+					{#if tmdbBackfillLogs.length > 0}
+						<div class="max-h-40 overflow-y-auto rounded-[6px] border border-border bg-black/80 p-3 font-mono text-[11px] text-zinc-300 space-y-1">
+							{#each tmdbBackfillLogs as logLine}
+								<p class="leading-relaxed">{logLine}</p>
+							{/each}
+						</div>
+					{/if}
+				</div>
+			{/if}
 
 			<!-- Forager MongoDB Sync Worker -->
 			{#if true}

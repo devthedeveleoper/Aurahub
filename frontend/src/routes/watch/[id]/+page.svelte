@@ -24,6 +24,7 @@
 	import SaveToPlaylistModal from '#lib/components/PocketShelf.svelte';
 	import WatchComments from '#lib/components/ChatterBox.svelte';
 	import WatchSidebar from '#lib/components/UpNextRail.svelte';
+	import TmdbCard from '#lib/components/TmdbCard.svelte';
 	import { Skeleton } from '#lib/components/ui/skeleton';
 	import { Button } from '#lib/components/ui/button';
 
@@ -528,6 +529,10 @@
 							</div>
 						{/if}
 					</div>
+
+					{#if videoQuery.data.tmdb && !videoQuery.data.isAdult && !contentModeState.isAdult}
+						<TmdbCard tmdb={videoQuery.data.tmdb} />
+					{/if}
 				</div>
 
 				<WatchComments

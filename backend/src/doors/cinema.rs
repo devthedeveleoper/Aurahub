@@ -67,6 +67,22 @@ struct VideoDetailRow {
     subscribers_count: i64,
     is_liked: bool,
     is_subscribed: bool,
+    tmdb_id: Option<i32>,
+    tmdb_media_type: Option<String>,
+    tmdb_season: Option<i32>,
+    tmdb_episode: Option<i32>,
+    tmdb_episode_title: Option<String>,
+    tmdb_title: Option<String>,
+    tmdb_original_title: Option<String>,
+    tmdb_overview: Option<String>,
+    tmdb_poster_path: Option<String>,
+    tmdb_backdrop_path: Option<String>,
+    tmdb_release_date: Option<String>,
+    tmdb_vote_average: Option<f64>,
+    tmdb_vote_count: Option<i32>,
+    tmdb_runtime: Option<i32>,
+    tmdb_genres: Option<Vec<String>>,
+    tmdb_cast_text: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -697,9 +713,26 @@ pub async fn get_video(
                 ELSE false END AS is_liked,
                 CASE WHEN $3::uuid IS NOT NULL THEN
                     EXISTS(SELECT 1 FROM subscriptions s WHERE s.subscribed_to_id = v.uploader_id AND s.subscriber_id = $3)
-                ELSE false END AS is_subscribed
+                ELSE false END AS is_subscribed,
+                v.tmdb_id,
+                v.tmdb_media_type,
+                v.tmdb_season,
+                v.tmdb_episode,
+                v.tmdb_episode_title,
+                tm.title AS tmdb_title,
+                tm.original_title AS tmdb_original_title,
+                tm.overview AS tmdb_overview,
+                tm.poster_path AS tmdb_poster_path,
+                tm.backdrop_path AS tmdb_backdrop_path,
+                tm.release_date AS tmdb_release_date,
+                tm.vote_average AS tmdb_vote_average,
+                tm.vote_count AS tmdb_vote_count,
+                tm.runtime AS tmdb_runtime,
+                tm.genres AS tmdb_genres,
+                tm.cast_json::text AS tmdb_cast_text
          FROM videos v
          JOIN users u ON u.id = v.uploader_id
+         LEFT JOIN tmdb_metadata tm ON tm.tmdb_id = v.tmdb_id AND tm.media_type = v.tmdb_media_type
          WHERE ($1::uuid IS NOT NULL AND v.id = $1) OR v.file_id = $2
          LIMIT 1",
     )
@@ -725,6 +758,34 @@ pub async fn get_video(
         streamtape_url = streamtape_url.replacen("streamtape.com/v/", "streamtape.com/e/", 1);
     }
 
+    let is_adult = d.is_adult.unwrap_or(false);
+    let tmdb = if is_adult {
+        Value::Null
+    } else {
+        let tmdb_cast: Option<Value> = d
+            .tmdb_cast_text
+            .as_deref()
+            .and_then(|s| serde_json::from_str::<Value>(s).ok());
+        crate::tmdb::tmdb_json(
+            d.tmdb_id,
+            d.tmdb_media_type.as_deref(),
+            d.tmdb_title.as_deref(),
+            d.tmdb_original_title.as_deref(),
+            d.tmdb_overview.as_deref(),
+            d.tmdb_poster_path.as_deref(),
+            d.tmdb_backdrop_path.as_deref(),
+            d.tmdb_release_date.as_deref(),
+            d.tmdb_vote_average,
+            d.tmdb_vote_count,
+            d.tmdb_runtime,
+            d.tmdb_genres.as_deref(),
+            tmdb_cast.as_ref(),
+            d.tmdb_season,
+            d.tmdb_episode,
+            d.tmdb_episode_title.as_deref(),
+        )
+    };
+
     Json(json!({
         "id": d.id.to_string(),
         "title": d.title,
@@ -740,6 +801,7 @@ pub async fn get_video(
         "isAdult": d.is_adult.unwrap_or(false),
         "category": d.category.unwrap_or_default(),
         "tags": d.tags.unwrap_or_default(),
+        "tmdb": tmdb,
         "uploader": {
             "id": d.uploader_id.to_string(),
             "username": d.uploader_username,

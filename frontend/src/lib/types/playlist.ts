@@ -1,4 +1,4 @@
-import type { Video } from './video';
+import type { TmdbMetadata, Video } from './video';
 
 export interface Playlist {
 	id: string;
@@ -9,6 +9,7 @@ export interface Playlist {
 	videoCount?: number;
 	videos?: Video[];
 	createdAt?: string;
+	tmdb?: TmdbMetadata | null;
 }
 
 export interface PlaylistResponse {

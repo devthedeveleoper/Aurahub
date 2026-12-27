@@ -341,6 +341,7 @@ async fn process_batch_job(state: AppState, job: BatchUploadJobEvent) {
                 .await;
             }
             invalidate_feed_cache(&state.cache).await;
+            crate::tmdb::spawn_enrich_video(state.clone(), vid, job.title.clone(), job.is_adult);
             let vid_str = vid.to_string();
             let _ = courier
                 .publish(

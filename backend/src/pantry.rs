@@ -20,6 +20,8 @@ pub struct Config {
     pub kafka_insecure: bool,
     pub upload_folder_id: String,
     pub freeimage_api_key: String,
+    pub tmdb_read_token: String,
+    pub tmdb_api_key: String,
     pub mongo_uri: String,
     pub mongo_collection: String,
     pub mongo_sync_collection: String,
@@ -97,6 +99,8 @@ impl Config {
         }
         let upload_folder_id = env::var("UPLOAD_FOLDER_ID").unwrap_or_default();
         let freeimage_api_key = env::var("FREEIMAGE_API_KEY").unwrap_or_default();
+        let tmdb_read_token = env::var("TMDB_READ_TOKEN").unwrap_or_default();
+        let tmdb_api_key = env::var("TMDB_API_KEY").unwrap_or_default();
 
         let mongo_uri = env::var("MONGO_URI").unwrap_or_default();
         let mongo_collection = env::var("MONGO_COLLECTION")
@@ -150,6 +154,8 @@ impl Config {
             kafka_insecure,
             upload_folder_id,
             freeimage_api_key,
+            tmdb_read_token,
+            tmdb_api_key,
             mongo_uri,
             mongo_collection,
             mongo_sync_collection,
@@ -158,6 +164,20 @@ impl Config {
             mongo_sync_visibility,
             mongo_sync_is_adult,
             mongo_sync_is_short,
+        }
+    }
+
+    pub fn tmdb_configured(&self) -> bool {
+        !self.tmdb_read_token.trim().is_empty() || !self.tmdb_api_key.trim().is_empty()
+    }
+
+    pub fn tmdb_credential_mode(&self) -> &'static str {
+        if !self.tmdb_read_token.trim().is_empty() {
+            "v4_bearer"
+        } else if !self.tmdb_api_key.trim().is_empty() {
+            "v3_api_key"
+        } else {
+            "none"
         }
     }
 }

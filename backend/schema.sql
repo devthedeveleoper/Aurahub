@@ -159,3 +159,37 @@ INSERT INTO system_settings (key, value) VALUES
     ('freeze_streaming', 'false')
 ON CONFLICT (key) DO NOTHING;
 
+-- TMDB metadata cache and video/playlist enrichment links
+CREATE TABLE IF NOT EXISTS tmdb_metadata (
+    tmdb_id INTEGER NOT NULL,
+    media_type VARCHAR(16) NOT NULL,
+    title TEXT NOT NULL,
+    original_title TEXT,
+    overview TEXT,
+    poster_path TEXT,
+    backdrop_path TEXT,
+    release_date VARCHAR(32),
+    vote_average DOUBLE PRECISION,
+    vote_count INTEGER,
+    runtime INTEGER,
+    genres TEXT[],
+    cast_json JSONB,
+    fetched_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (tmdb_id, media_type)
+);
+
+ALTER TABLE videos ADD COLUMN IF NOT EXISTS tmdb_id INTEGER;
+ALTER TABLE videos ADD COLUMN IF NOT EXISTS tmdb_media_type VARCHAR(16);
+ALTER TABLE videos ADD COLUMN IF NOT EXISTS tmdb_season INTEGER;
+ALTER TABLE videos ADD COLUMN IF NOT EXISTS tmdb_episode INTEGER;
+ALTER TABLE videos ADD COLUMN IF NOT EXISTS tmdb_episode_title TEXT;
+ALTER TABLE videos ADD COLUMN IF NOT EXISTS tmdb_status VARCHAR(16) NOT NULL DEFAULT 'pending';
+ALTER TABLE videos ADD COLUMN IF NOT EXISTS tmdb_checked_at TIMESTAMP WITH TIME ZONE;
+CREATE INDEX IF NOT EXISTS idx_videos_tmdb_status ON videos(tmdb_status);
+
+ALTER TABLE playlists ADD COLUMN IF NOT EXISTS tmdb_id INTEGER;
+ALTER TABLE playlists ADD COLUMN IF NOT EXISTS tmdb_media_type VARCHAR(16);
+ALTER TABLE playlists ADD COLUMN IF NOT EXISTS tmdb_status VARCHAR(16) NOT NULL DEFAULT 'pending';
+ALTER TABLE playlists ADD COLUMN IF NOT EXISTS tmdb_checked_at TIMESTAMP WITH TIME ZONE;
+CREATE INDEX IF NOT EXISTS idx_playlists_tmdb_status ON playlists(tmdb_status);
+

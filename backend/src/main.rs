@@ -10,6 +10,7 @@ mod owls;
 mod pantry;
 mod stream_buddy;
 mod switches;
+mod tmdb;
 mod vault;
 mod velvet_rope;
 

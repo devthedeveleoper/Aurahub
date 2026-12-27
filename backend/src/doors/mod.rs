@@ -162,6 +162,11 @@ pub fn build_router(state: AppState) -> Router {
             "/actions/refresh-cycle",
             post(treetop::trigger_refresh_cycle),
         )
+        .route("/tmdb/status", get(treetop::tmdb_status))
+        .route(
+            "/actions/tmdb-backfill",
+            post(treetop::trigger_tmdb_backfill),
+        )
         .route("/actions/flush-cache", post(treetop::flush_cache))
         .route("/actions/wipe-all", post(treetop::wipe_all_data))
         .route("/forager", get(treetop::forager_status))
@@ -272,6 +277,8 @@ mod tests {
                 kafka_insecure: false,
                 upload_folder_id: String::new(),
                 freeimage_api_key: String::new(),
+                tmdb_read_token: String::new(),
+                tmdb_api_key: String::new(),
                 mongo_uri: String::new(),
                 mongo_collection: "links".to_string(),
                 mongo_sync_collection: "synced_titles".to_string(),

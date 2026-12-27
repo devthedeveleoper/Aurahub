@@ -725,6 +725,12 @@ async fn run_sync_cycle(
                 let vid_str = vid.to_string();
                 upsert_synced_title(&sync_col, &norm, &vid_str, &link_id, "crawler").await;
                 invalidate_feed_cache(&state.cache).await;
+                crate::tmdb::spawn_enrich_video(
+                    state.clone(),
+                    vid,
+                    item.title.clone(),
+                    state.config.mongo_sync_is_adult,
+                );
                 info!("[Forager] Synced video id={vid_str} (remote_id={remote_id})");
 
                 if let Some(courier) = &state.courier {

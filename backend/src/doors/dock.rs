@@ -358,6 +358,35 @@ pub async fn create_record(
         return json_msg(StatusCode::INTERNAL_SERVER_ERROR, "Failed to save record");
     };
 
+    let mut enriched_title = title.clone();
+    let mut enriched_desc = description.clone();
+    let mut enriched_thumb = thumb_url.clone();
+    let mut enriched_tags = tags.clone().unwrap_or_default();
+    if !is_adult && !is_short && state.config.tmdb_configured() {
+        let res = tokio::time::timeout(
+            Duration::from_secs(4),
+            crate::tmdb::enrich_video(&state, vid, &title, false),
+        )
+        .await;
+        if matches!(res, Ok(Ok(true)))
+            && let Ok(Some((t, d, th, tg))) = sqlx::query_as::<
+                _,
+                (String, Option<String>, Option<String>, Option<Vec<String>>),
+            >(
+                "SELECT title, description, thumbnail_url, tags FROM videos WHERE id = $1",
+            )
+            .bind(vid)
+            .fetch_optional(db)
+            .await
+        {
+            enriched_title = t;
+            enriched_desc = d.unwrap_or(enriched_desc);
+            enriched_thumb = th.or(enriched_thumb);
+            if let Some(tg) = tg {
+                enriched_tags = tg;
+            }
+        }
+    }
     invalidate_feed_cache(&state.cache).await;
 
     if let Some(pid) = playlist_id
@@ -389,11 +418,11 @@ pub async fn create_record(
             .index_video(&VideoDocument {
                 id: vid_str.clone(),
                 file_id: video_id.clone(),
-                title,
-                description,
+                title: enriched_title,
+                description: enriched_desc,
                 category,
-                tags: tags.unwrap_or_default(),
-                thumbnail_url: thumb_url.unwrap_or_default(),
+                tags: enriched_tags,
+                thumbnail_url: enriched_thumb.unwrap_or_default(),
                 views: 0,
                 is_short,
                 is_adult,

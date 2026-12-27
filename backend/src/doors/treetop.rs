@@ -1057,3 +1057,92 @@ pub async fn forager_pause(
     }))
     .into_response()
 }
+
+#[derive(Debug, Deserialize)]
+pub struct TmdbBackfillQuery {
+    pub limit: Option<i64>,
+    pub force: Option<bool>,
+}
+
+/// `GET /api/admin/tmdb/status`
+pub async fn tmdb_status(State(state): State<AppState>, auth: AuthUser) -> Response {
+    if let Err(resp) = require_admin(&state, &auth).await {
+        return resp;
+    }
+    let Some(db) = &state.db else {
+        return json_msg(StatusCode::SERVICE_UNAVAILABLE, "Database unavailable");
+    };
+
+    let video_counts: (i64, i64, i64, i64) = sqlx::query_as(
+        "SELECT
+            COUNT(*),
+            COUNT(*) FILTER (WHERE tmdb_status = 'matched'),
+            COUNT(*) FILTER (WHERE tmdb_status = 'pending'),
+            COUNT(*) FILTER (WHERE tmdb_status = 'not_found')
+         FROM videos
+         WHERE is_short = false AND COALESCE(is_adult, false) = false",
+    )
+    .fetch_one(db)
+    .await
+    .unwrap_or((0, 0, 0, 0));
+
+    let playlist_counts: (i64, i64, i64, i64) = sqlx::query_as(
+        "SELECT
+            COUNT(*),
+            COUNT(*) FILTER (WHERE tmdb_status = 'matched'),
+            COUNT(*) FILTER (WHERE tmdb_status = 'pending'),
+            COUNT(*) FILTER (WHERE tmdb_status = 'not_found')
+         FROM playlists
+         WHERE NOT EXISTS (
+             SELECT 1 FROM playlist_videos pv
+             JOIN videos v ON v.id = pv.video_id
+             WHERE pv.playlist_id = playlists.id AND COALESCE(v.is_adult, false) = true
+         )",
+    )
+    .fetch_one(db)
+    .await
+    .unwrap_or((0, 0, 0, 0));
+
+    Json(json!({
+        "configured": state.config.tmdb_configured(),
+        "credentialMode": state.config.tmdb_credential_mode(),
+        "videos": {
+            "total": video_counts.0,
+            "matched": video_counts.1,
+            "pending": video_counts.2,
+            "notFound": video_counts.3,
+        },
+        "playlists": {
+            "total": playlist_counts.0,
+            "matched": playlist_counts.1,
+            "pending": playlist_counts.2,
+            "notFound": playlist_counts.3,
+        }
+    }))
+    .into_response()
+}
+
+/// `POST /api/admin/actions/tmdb-backfill?limit=25&force=false`
+pub async fn trigger_tmdb_backfill(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Query(q): Query<TmdbBackfillQuery>,
+) -> Response {
+    if let Err(resp) = require_admin(&state, &auth).await {
+        return resp;
+    }
+    let limit = q.limit.unwrap_or(25).clamp(1, 100);
+    let force = q.force.unwrap_or(false);
+    match crate::tmdb::run_backfill(&state, limit, force).await {
+        Ok(summary) => Json(json!({
+            "message": if summary.rate_limited {
+                "TMDB backfill stopped early due to rate limiting."
+            } else {
+                "TMDB backfill finished."
+            },
+            "summary": summary,
+        }))
+        .into_response(),
+        Err(err) => json_msg(StatusCode::BAD_REQUEST, &err),
+    }
+}

@@ -16,12 +16,51 @@ use crate::doors::json_msg;
 use crate::heart::AppState;
 
 #[derive(Debug, FromRow)]
+struct PlaylistDetailRow {
+    id: Uuid,
+    title: String,
+    description: Option<String>,
+    owner_id: Uuid,
+    is_public: Option<bool>,
+    tmdb_id: Option<i32>,
+    tmdb_media_type: Option<String>,
+    tmdb_title: Option<String>,
+    tmdb_original_title: Option<String>,
+    tmdb_overview: Option<String>,
+    tmdb_poster_path: Option<String>,
+    tmdb_backdrop_path: Option<String>,
+    tmdb_release_date: Option<String>,
+    tmdb_vote_average: Option<f64>,
+    tmdb_vote_count: Option<i32>,
+    tmdb_runtime: Option<i32>,
+    tmdb_genres: Option<Vec<String>>,
+    tmdb_cast_text: Option<String>,
+    has_adult_video: bool,
+}
+
+#[derive(Debug, FromRow)]
+struct PlaylistListRow {
+    id: Uuid,
+    title: String,
+    description: Option<String>,
+    is_public: Option<bool>,
+    updated_at: Option<DateTime<Utc>>,
+    video_count: i64,
+    first_video_id: Option<String>,
+    first_video_thumbnail: Option<String>,
+    has_adult_video: bool,
+    tmdb_backdrop_path: Option<String>,
+    tmdb_poster_path: Option<String>,
+}
+
+#[derive(Debug, FromRow)]
 struct PlaylistRow {
     id: Uuid,
     title: String,
     description: Option<String>,
     owner_id: Uuid,
     is_public: Option<bool>,
+    #[allow(dead_code)]
     updated_at: Option<DateTime<Utc>>,
 }
 
@@ -105,16 +144,19 @@ pub async fn create_playlist(
     .await;
 
     match row {
-        Ok(p) => (
-            StatusCode::CREATED,
-            Json(json!({
-                "id": p.id.to_string(),
-                "title": p.title,
-                "description": p.description.unwrap_or_default(),
-                "isPublic": p.is_public.unwrap_or(true),
-            })),
-        )
-            .into_response(),
+        Ok(p) => {
+            crate::tmdb::spawn_enrich_playlist(state.clone(), p.id, p.title.clone());
+            (
+                StatusCode::CREATED,
+                Json(json!({
+                    "id": p.id.to_string(),
+                    "title": p.title,
+                    "description": p.description.unwrap_or_default(),
+                    "isPublic": p.is_public.unwrap_or(true),
+                })),
+            )
+                .into_response()
+        }
         Err(_) => json_msg(StatusCode::INTERNAL_SERVER_ERROR, "Failed to create playlist"),
     }
 }
@@ -124,9 +166,33 @@ pub async fn list_playlists(State(state): State<AppState>, auth: AuthUser) -> Re
     let Some(db) = &state.db else {
         return json_msg(StatusCode::SERVICE_UNAVAILABLE, "Database unavailable");
     };
-    let rows = sqlx::query_as::<_, PlaylistRow>(
-        "SELECT id, title, description, owner_id, is_public, updated_at
-         FROM playlists WHERE owner_id = $1 ORDER BY updated_at DESC",
+    let rows = sqlx::query_as::<_, PlaylistListRow>(
+        "SELECT p.id, p.title, p.description, p.is_public, p.updated_at,
+                (SELECT COUNT(*) FROM playlist_videos pv WHERE pv.playlist_id = p.id) AS video_count,
+                (SELECT v.file_id
+                 FROM playlist_videos pv
+                 JOIN videos v ON v.id = pv.video_id
+                 WHERE pv.playlist_id = p.id
+                 ORDER BY pv.added_at ASC
+                 LIMIT 1) AS first_video_id,
+                (SELECT v.thumbnail_url
+                 FROM playlist_videos pv
+                 JOIN videos v ON v.id = pv.video_id
+                 WHERE pv.playlist_id = p.id
+                   AND NULLIF(TRIM(COALESCE(v.thumbnail_url, '')), '') IS NOT NULL
+                 ORDER BY pv.added_at ASC
+                 LIMIT 1) AS first_video_thumbnail,
+                EXISTS(
+                    SELECT 1 FROM playlist_videos pv
+                    JOIN videos v ON v.id = pv.video_id
+                    WHERE pv.playlist_id = p.id AND COALESCE(v.is_adult, false) = true
+                ) AS has_adult_video,
+                tm.backdrop_path AS tmdb_backdrop_path,
+                tm.poster_path AS tmdb_poster_path
+         FROM playlists p
+         LEFT JOIN tmdb_metadata tm ON tm.tmdb_id = p.tmdb_id AND tm.media_type = p.tmdb_media_type
+         WHERE p.owner_id = $1
+         ORDER BY p.updated_at DESC",
     )
     .bind(auth.user_id)
     .fetch_all(db)
@@ -137,12 +203,29 @@ pub async fn list_playlists(State(state): State<AppState>, auth: AuthUser) -> Re
             let playlists: Vec<_> = list
                 .into_iter()
                 .map(|p| {
+                    let tmdb_thumb = if p.has_adult_video {
+                        None
+                    } else {
+                        crate::tmdb::pick_thumbnail_url(
+                            None,
+                            p.tmdb_backdrop_path.as_deref(),
+                            p.tmdb_poster_path.as_deref(),
+                        )
+                    };
+                    let thumbnail = p
+                        .first_video_thumbnail
+                        .filter(|s| !s.trim().is_empty())
+                        .or(tmdb_thumb)
+                        .unwrap_or_default();
                     json!({
                         "id": p.id.to_string(),
                         "title": p.title,
                         "description": p.description.unwrap_or_default(),
                         "isPublic": p.is_public.unwrap_or(true),
                         "updatedAt": p.updated_at,
+                        "videoCount": p.video_count,
+                        "firstVideoId": p.first_video_id,
+                        "thumbnail": thumbnail,
                     })
                 })
                 .collect();
@@ -165,8 +248,28 @@ pub async fn get_playlist(
         return json_msg(StatusCode::SERVICE_UNAVAILABLE, "Database unavailable");
     };
 
-    let playlist = match sqlx::query_as::<_, PlaylistRow>(
-        "SELECT id, title, description, owner_id, is_public, updated_at FROM playlists WHERE id = $1",
+    let playlist = match sqlx::query_as::<_, PlaylistDetailRow>(
+        "SELECT p.id, p.title, p.description, p.owner_id, p.is_public,
+                p.tmdb_id, p.tmdb_media_type,
+                tm.title AS tmdb_title,
+                tm.original_title AS tmdb_original_title,
+                tm.overview AS tmdb_overview,
+                tm.poster_path AS tmdb_poster_path,
+                tm.backdrop_path AS tmdb_backdrop_path,
+                tm.release_date AS tmdb_release_date,
+                tm.vote_average AS tmdb_vote_average,
+                tm.vote_count AS tmdb_vote_count,
+                tm.runtime AS tmdb_runtime,
+                tm.genres AS tmdb_genres,
+                tm.cast_json::text AS tmdb_cast_text,
+                EXISTS(
+                    SELECT 1 FROM playlist_videos pv
+                    JOIN videos v ON v.id = pv.video_id
+                    WHERE pv.playlist_id = p.id AND COALESCE(v.is_adult, false) = true
+                ) AS has_adult_video
+         FROM playlists p
+         LEFT JOIN tmdb_metadata tm ON tm.tmdb_id = p.tmdb_id AND tm.media_type = p.tmdb_media_type
+         WHERE p.id = $1",
     )
     .bind(playlist_id)
     .fetch_optional(db)
@@ -245,6 +348,33 @@ pub async fn get_playlist(
         })
         .collect();
 
+    let tmdb = if playlist.has_adult_video {
+        serde_json::Value::Null
+    } else {
+        let tmdb_cast: Option<serde_json::Value> = playlist
+            .tmdb_cast_text
+            .as_deref()
+            .and_then(|s| serde_json::from_str::<serde_json::Value>(s).ok());
+        crate::tmdb::tmdb_json(
+            playlist.tmdb_id,
+            playlist.tmdb_media_type.as_deref(),
+            playlist.tmdb_title.as_deref(),
+            playlist.tmdb_original_title.as_deref(),
+            playlist.tmdb_overview.as_deref(),
+            playlist.tmdb_poster_path.as_deref(),
+            playlist.tmdb_backdrop_path.as_deref(),
+            playlist.tmdb_release_date.as_deref(),
+            playlist.tmdb_vote_average,
+            playlist.tmdb_vote_count,
+            playlist.tmdb_runtime,
+            playlist.tmdb_genres.as_deref(),
+            tmdb_cast.as_ref(),
+            None,
+            None,
+            None,
+        )
+    };
+
     Json(json!({
         "playlist": {
             "id": playlist.id.to_string(),
@@ -254,6 +384,7 @@ pub async fn get_playlist(
             "ownerId": playlist.owner_id.to_string(),
             "owner": owner_obj.clone(),
             "user": owner_obj,
+            "tmdb": tmdb,
         },
         "videos": v_res,
     }))

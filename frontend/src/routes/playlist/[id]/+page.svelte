@@ -4,11 +4,14 @@
 	import { resolveAvatar } from '#lib/avatar';
 	import { getFallbackThumbnailUrl } from '#lib/postcards';
 	import VideoThumbnail from '#lib/components/StampFrame.svelte';
+	import TmdbCard from '#lib/components/TmdbCard.svelte';
 	import { Trash2, Edit2, Check, X, Play, Share2, Globe, Lock } from 'lucide-svelte';
 	import { getResident } from '#lib/resident.svelte';
+	import { getContentMode } from '#lib/gatekeeper.svelte';
 	import { createQuery, createMutation, useQueryClient } from '@tanstack/svelte-query';
 
 	const userState = getResident();
+	const contentModeState = getContentMode();
 	import { Skeleton } from '#lib/components/ui/skeleton';
 	import { Button } from '#lib/components/ui/button';
 	import { Input } from '#lib/components/ui/input';
@@ -157,18 +160,27 @@
 		</div>
 	{:else}
 		{@const isOwner = userState.user?.id === playlistQuery.data.ownerId || userState.user?.id === playlistQuery.data.userId}
+		{@const tmdbCover = !contentModeState.isAdult
+			? playlistQuery.data.tmdb?.backdropUrl || playlistQuery.data.tmdb?.posterUrl
+			: null}
+		{@const coverUrl = playlistQuery.data.videos?.[0]?.thumbnailUrl || tmdbCover}
 		<div class="grid grid-cols-1 gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
 			<!-- Playlist info sidebar -->
 			<div class="space-y-4 lg:sticky lg:top-20 lg:self-start">
 				<div class="relative aspect-video w-full overflow-hidden rounded-[6px] bg-[var(--surface)]">
-					{#if playlistQuery.data.videos && playlistQuery.data.videos.length > 0}
+					{#if coverUrl}
 						<img
-							src={playlistQuery.data.videos[0].thumbnailUrl ||
-								getFallbackThumbnailUrl(
-									playlistQuery.data.videos[0].fileId || playlistQuery.data.videos[0].id,
-									playlistQuery.data.videos[0].title,
-									playlistQuery.data.videos[0].category
-								)}
+							src={coverUrl}
+							alt={playlistQuery.data.title}
+							class="h-full w-full object-cover"
+						/>
+					{:else if playlistQuery.data.videos && playlistQuery.data.videos.length > 0}
+						<img
+							src={getFallbackThumbnailUrl(
+								playlistQuery.data.videos[0].fileId || playlistQuery.data.videos[0].id,
+								playlistQuery.data.videos[0].title,
+								playlistQuery.data.videos[0].category
+							)}
 							alt={playlistQuery.data.title}
 							class="h-full w-full object-cover"
 						/>
@@ -276,7 +288,10 @@
 			</div>
 
 			<!-- Video rows -->
-			<div class="min-w-0">
+			<div class="min-w-0 space-y-4">
+				{#if playlistQuery.data.tmdb && !contentModeState.isAdult}
+					<TmdbCard tmdb={playlistQuery.data.tmdb} compact />
+				{/if}
 				{#if !playlistQuery.data.videos || playlistQuery.data.videos.length === 0}
 					<div class="border-y border-[var(--border)] py-8">
 						<p class="text-sm text-[var(--text-2)]">No videos in this playlist yet.</p>
