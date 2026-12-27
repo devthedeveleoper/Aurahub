@@ -11,6 +11,7 @@
 	import { Label } from '#lib/components/ui/label';
 	import { Textarea } from '#lib/components/ui/textarea';
 	import { Button } from '#lib/components/ui/button';
+	import TmdbPicker from '#lib/components/TmdbPicker.svelte';
 	import { fetchApi } from '#lib/postbox';
 	import { createMutation, useQueryClient } from '@tanstack/svelte-query';
 	import {
@@ -42,6 +43,7 @@
 
 	let thumbnailFile: File | null = $state(null);
 	let thumbnailPreview = $state('');
+	let showTmdbPicker = $state(false);
 	let error = $state('');
 	let successMsg = $state('');
 
@@ -132,6 +134,7 @@
 			isAdult = !!video.isAdult;
 			thumbnailFile = null;
 			thumbnailPreview = video.thumbnailUrl || '';
+			showTmdbPicker = false;
 			error = '';
 			successMsg = '';
 		}
@@ -229,6 +232,43 @@
 		{/if}
 
 		<form onsubmit={handleSubmit} class="space-y-5 pt-3 pb-2">
+			{#if !isAdult && video?.id}
+				<div class="space-y-2">
+					<div class="flex flex-wrap items-center justify-between gap-2">
+						<span class="text-xs font-medium text-[var(--text-2)]">TMDB metadata</span>
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							class="h-7 text-xs"
+							onclick={() => (showTmdbPicker = !showTmdbPicker)}
+						>
+							{showTmdbPicker ? 'Hide TMDB matcher' : 'Match with TMDB'}
+						</Button>
+					</div>
+					{#if showTmdbPicker}
+						<TmdbPicker
+							videoId={video.id}
+							initialQuery={title}
+							hasDescription={description.trim().length > 0}
+							onApplied={(applied) => {
+								title = applied.title;
+								description = applied.description;
+								if (applied.thumbnailUrl) thumbnailPreview = applied.thumbnailUrl;
+								tags = applied.tags || [];
+								showTmdbPicker = false;
+								successMsg = 'TMDB metadata applied!';
+								queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+								if (video?.id) queryClient.invalidateQueries({ queryKey: ['video', video.id] });
+								if (video?.fileId) queryClient.invalidateQueries({ queryKey: ['video', video.fileId] });
+								queryClient.invalidateQueries({ queryKey: ['admin', 'videos'] });
+								queryClient.invalidateQueries({ queryKey: ['admin', 'tmdb-status'] });
+							}}
+						/>
+					{/if}
+				</div>
+			{/if}
+
 			<!-- Title -->
 			<div class="space-y-1.5">
 				<Label for="title" class="text-xs font-semibold">Title <span class="text-destructive">*</span></Label>

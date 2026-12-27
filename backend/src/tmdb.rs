@@ -1002,6 +1002,291 @@ async fn sync_video_search_index(state: &AppState, db: &PgPool, video_id: Uuid) 
     }
 }
 
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PickerResult {
+    pub id: i32,
+    pub media_type: String,
+    pub title: String,
+    pub year: Option<i32>,
+    pub overview: String,
+    pub poster_url: Option<String>,
+    pub backdrop_url: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppliedVideoTmdb {
+    pub title: String,
+    pub description: String,
+    pub thumbnail_url: String,
+    pub tags: Vec<String>,
+}
+
+/// Searches TMDB for manual video matching (movie, tv, or multi). Cached in Valkey for 24h.
+pub async fn search_for_picker(
+    state: &AppState,
+    raw_query: &str,
+    media_type: Option<&str>,
+) -> Result<Vec<PickerResult>, String> {
+    let query = raw_query.trim();
+    if query.chars().count() < 2 {
+        return Ok(vec![]);
+    }
+    if !state.config.tmdb_configured() {
+        return Err("TMDB is not configured on the server".to_string());
+    }
+
+    let endpoint = match media_type {
+        Some("movie") => "/search/movie",
+        Some("tv") => "/search/tv",
+        _ => "/search/multi",
+    };
+    let forced = match media_type {
+        Some("movie") => Some("movie"),
+        Some("tv") => Some("tv"),
+        _ => None,
+    };
+
+    let cache_key = format!("tmdb:picker:{endpoint}:{}", normalize_cmp(query));
+    let raw_val = if let Some(cache) = &state.cache {
+        let mut conn = cache.clone();
+        if let Ok(cached) = conn.get::<_, String>(&cache_key).await
+            && let Ok(val) = serde_json::from_str::<Value>(&cached)
+        {
+            val
+        } else {
+            let val = tmdb_get(
+                &state.config,
+                endpoint,
+                &[
+                    ("query", query.to_string()),
+                    ("include_adult", "false".to_string()),
+                    ("language", "en-US".to_string()),
+                ],
+            )
+            .await?;
+            if let Ok(serialized) = serde_json::to_string(&val) {
+                let _: Result<(), _> = conn
+                    .set_ex(&cache_key, serialized, SEARCH_CACHE_TTL_SECS)
+                    .await;
+            }
+            val
+        }
+    } else {
+        tmdb_get(
+            &state.config,
+            endpoint,
+            &[
+                ("query", query.to_string()),
+                ("include_adult", "false".to_string()),
+                ("language", "en-US".to_string()),
+            ],
+        )
+        .await?
+    };
+
+    let Some(items) = raw_val["results"].as_array() else {
+        return Ok(vec![]);
+    };
+
+    Ok(items
+        .iter()
+        .filter_map(|item| {
+            let mt = forced
+                .map(ToOwned::to_owned)
+                .or_else(|| item["media_type"].as_str().map(ToOwned::to_owned))?;
+            if mt != "movie" && mt != "tv" {
+                return None;
+            }
+            let id = item["id"].as_i64()? as i32;
+            let title = item["title"]
+                .as_str()
+                .or_else(|| item["name"].as_str())?
+                .to_string();
+            let date_str = item["release_date"]
+                .as_str()
+                .or_else(|| item["first_air_date"].as_str());
+            let year = date_str
+                .and_then(|d| d.get(0..4))
+                .and_then(|y| y.parse::<i32>().ok());
+            Some(PickerResult {
+                id,
+                media_type: mt,
+                title,
+                year,
+                overview: item["overview"].as_str().unwrap_or_default().to_string(),
+                poster_url: image_url(TMDB_IMG_POSTER, item["poster_path"].as_str()),
+                backdrop_url: image_url(TMDB_IMG_BACKDROP, item["backdrop_path"].as_str()),
+            })
+        })
+        .take(12)
+        .collect())
+}
+
+async fn apply_video_tmdb_match(
+    state: &AppState,
+    db: &PgPool,
+    video_id: Uuid,
+    tmdb_id: i32,
+    media_type: &str,
+    season: Option<i32>,
+    episode: Option<i32>,
+    force_overwrite_desc: bool,
+) -> Result<AppliedVideoTmdb, String> {
+    ensure_metadata_cached(state, db, tmdb_id, media_type).await?;
+    let summary = fetch_cached_summary(db, tmdb_id, media_type).await?;
+
+    let ep_details = if media_type == "tv"
+        && let (Some(se), Some(ep)) = (season, episode)
+    {
+        fetch_episode_details(&state.config, tmdb_id, se, ep).await
+    } else {
+        EpisodeDetails::default()
+    };
+
+    let canonical_title = format_canonical_title(
+        media_type,
+        &summary.title,
+        summary.release_date.as_deref(),
+        season,
+        episode,
+        ep_details.name.as_deref(),
+    );
+    let canonical_desc = ep_details
+        .overview
+        .as_deref()
+        .or(summary.overview.as_deref())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(ToOwned::to_owned);
+    let canonical_thumb = pick_thumbnail_url(
+        ep_details.still_path.as_deref(),
+        summary.backdrop_path.as_deref(),
+        summary.poster_path.as_deref(),
+    );
+    let canonical_tags = build_tmdb_tags(
+        media_type,
+        summary.release_date.as_deref(),
+        &summary.genres,
+        season,
+    );
+
+    let updated: (String, Option<String>, Option<String>, Option<Vec<String>>) = sqlx::query_as(
+        "UPDATE videos SET
+            title = $7,
+            description = CASE
+                WHEN $10 OR NULLIF(TRIM(COALESCE(description, '')), '') IS NULL
+                    THEN COALESCE($8, description)
+                ELSE description
+            END,
+            thumbnail_url = CASE
+                WHEN NULLIF(TRIM(COALESCE(thumbnail_url, '')), '') IS NULL
+                  OR thumbnail_url LIKE 'https://image.tmdb.org/%'
+                    THEN COALESCE($9, thumbnail_url)
+                ELSE thumbnail_url
+            END,
+            tags = (
+                SELECT COALESCE(ARRAY_AGG(t), ARRAY[]::text[])
+                FROM (
+                    SELECT DISTINCT LOWER(TRIM(x)) AS t
+                    FROM unnest(COALESCE(videos.tags, ARRAY[]::text[]) || $11::text[]) AS x
+                    WHERE TRIM(x) <> ''
+                    LIMIT 15
+                ) merged
+            ),
+            tmdb_id = $2,
+            tmdb_media_type = $3,
+            tmdb_season = $4,
+            tmdb_episode = $5,
+            tmdb_episode_title = $6,
+            tmdb_status = 'matched',
+            tmdb_checked_at = CURRENT_TIMESTAMP,
+            updated_at = CURRENT_TIMESTAMP
+         WHERE id = $1
+         RETURNING title, description, thumbnail_url, tags",
+    )
+    .bind(video_id)
+    .bind(tmdb_id)
+    .bind(media_type)
+    .bind(season)
+    .bind(episode)
+    .bind(ep_details.name)
+    .bind(&canonical_title)
+    .bind(canonical_desc)
+    .bind(canonical_thumb)
+    .bind(force_overwrite_desc)
+    .bind(&canonical_tags)
+    .fetch_one(db)
+    .await
+    .map_err(|e| format!("Failed to update video TMDB fields: {e}"))?;
+
+    invalidate_feed_cache(&state.cache).await;
+    sync_video_search_index(state, db, video_id).await;
+
+    Ok(AppliedVideoTmdb {
+        title: updated.0,
+        description: updated.1.unwrap_or_default(),
+        thumbnail_url: updated.2.unwrap_or_default(),
+        tags: updated.3.unwrap_or_default(),
+    })
+}
+
+/// Manually links a specific TMDB movie or TV show/episode to a non-adult video.
+pub async fn apply_manual_match(
+    state: &AppState,
+    video_id: Uuid,
+    tmdb_id: i32,
+    media_type: &str,
+    season: Option<i32>,
+    episode: Option<i32>,
+    overwrite_description: bool,
+) -> Result<AppliedVideoTmdb, String> {
+    if !state.config.tmdb_configured() {
+        return Err("TMDB is not configured on the server".to_string());
+    }
+    if media_type != "movie" && media_type != "tv" {
+        return Err("mediaType must be 'movie' or 'tv'".to_string());
+    }
+    if tmdb_id <= 0 {
+        return Err("Invalid TMDB ID".to_string());
+    }
+    let Some(db) = &state.db else {
+        return Err("Database unavailable".to_string());
+    };
+
+    let is_adult: Option<bool> = sqlx::query_scalar("SELECT is_adult FROM videos WHERE id = $1")
+        .bind(video_id)
+        .fetch_optional(db)
+        .await
+        .map_err(|e| e.to_string())?
+        .flatten();
+    if is_adult == Some(true) {
+        return Err("TMDB matching is disabled for adult videos".to_string());
+    }
+
+    let (clean_se, clean_ep) = if media_type == "tv" {
+        (
+            season.filter(|&s| (1..=99).contains(&s)),
+            episode.filter(|&e| (1..=999).contains(&e)),
+        )
+    } else {
+        (None, None)
+    };
+
+    apply_video_tmdb_match(
+        state,
+        db,
+        video_id,
+        tmdb_id,
+        media_type,
+        clean_se,
+        clean_ep,
+        overwrite_description,
+    )
+    .await
+}
+
 /// Enriches a single non-adult video with canonical TMDB title, description, thumbnail, and metadata.
 /// Returns `Ok(true)` if matched.
 pub async fn enrich_video(
@@ -1063,94 +1348,17 @@ pub async fn enrich_video(
         return Ok(false);
     };
 
-    ensure_metadata_cached(state, db, best.tmdb_id, &best.media_type).await?;
-    let summary = fetch_cached_summary(db, best.tmdb_id, &best.media_type).await?;
-
-    let ep_details = if best.media_type == "tv"
-        && let (Some(se), Some(ep)) = (parsed.season, parsed.episode)
-    {
-        fetch_episode_details(&state.config, best.tmdb_id, se, ep).await
-    } else {
-        EpisodeDetails::default()
-    };
-
-    let canonical_title = format_canonical_title(
+    apply_video_tmdb_match(
+        state,
+        db,
+        video_id,
+        best.tmdb_id,
         &best.media_type,
-        &summary.title,
-        summary.release_date.as_deref(),
         parsed.season,
         parsed.episode,
-        ep_details.name.as_deref(),
-    );
-    let canonical_desc = ep_details
-        .overview
-        .as_deref()
-        .or(summary.overview.as_deref())
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(ToOwned::to_owned);
-    let canonical_thumb = pick_thumbnail_url(
-        ep_details.still_path.as_deref(),
-        summary.backdrop_path.as_deref(),
-        summary.poster_path.as_deref(),
-    );
-    let canonical_tags = build_tmdb_tags(
-        &best.media_type,
-        summary.release_date.as_deref(),
-        &summary.genres,
-        parsed.season,
-    );
-
-    sqlx::query(
-        "UPDATE videos SET
-            title = $7,
-            description = CASE
-                WHEN $10 OR NULLIF(TRIM(COALESCE(description, '')), '') IS NULL
-                    THEN COALESCE($8, description)
-                ELSE description
-            END,
-            thumbnail_url = CASE
-                WHEN NULLIF(TRIM(COALESCE(thumbnail_url, '')), '') IS NULL
-                  OR thumbnail_url LIKE 'https://image.tmdb.org/%'
-                    THEN COALESCE($9, thumbnail_url)
-                ELSE thumbnail_url
-            END,
-            tags = (
-                SELECT COALESCE(ARRAY_AGG(t), ARRAY[]::text[])
-                FROM (
-                    SELECT DISTINCT LOWER(TRIM(x)) AS t
-                    FROM unnest(COALESCE(videos.tags, ARRAY[]::text[]) || $11::text[]) AS x
-                    WHERE TRIM(x) <> ''
-                    LIMIT 15
-                ) merged
-            ),
-            tmdb_id = $2,
-            tmdb_media_type = $3,
-            tmdb_season = $4,
-            tmdb_episode = $5,
-            tmdb_episode_title = $6,
-            tmdb_status = 'matched',
-            tmdb_checked_at = CURRENT_TIMESTAMP,
-            updated_at = CURRENT_TIMESTAMP
-         WHERE id = $1",
+        force_overwrite_desc,
     )
-    .bind(video_id)
-    .bind(best.tmdb_id)
-    .bind(&best.media_type)
-    .bind(parsed.season)
-    .bind(parsed.episode)
-    .bind(ep_details.name)
-    .bind(&canonical_title)
-    .bind(canonical_desc)
-    .bind(canonical_thumb)
-    .bind(force_overwrite_desc)
-    .bind(&canonical_tags)
-    .execute(db)
-    .await
-    .map_err(|e| format!("Failed to update video TMDB fields: {e}"))?;
-
-    invalidate_feed_cache(&state.cache).await;
-    sync_video_search_index(state, db, video_id).await;
+    .await?;
 
     Ok(true)
 }

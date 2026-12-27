@@ -61,6 +61,7 @@ pub fn build_router(state: AppState) -> Router {
             "/{id}/update-thumbnail",
             post(gallery::update_video_thumbnail),
         )
+        .route("/{id}/tmdb", post(cinema::match_video_tmdb))
         .route(
             "/{id}",
             get(cinema::get_video)
@@ -182,6 +183,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/health", get(health))
         .route("/system/status", get(switches::public_system_status))
         .route("/search/autocomplete", get(cinema::autocomplete))
+        .route("/tmdb/search", get(cinema::tmdb_search))
         .route("/thumbnail/{seed}", get(gallery::dynamic_thumbnail))
         .nest("/auth", auth_routes)
         .nest("/videos", video_routes)

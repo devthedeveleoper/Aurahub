@@ -1224,3 +1224,97 @@ pub async fn trigger_refresh_expired(
             .into_response(),
     }
 }
+
+#[derive(Debug, Deserialize)]
+pub struct TmdbSearchQuery {
+    pub q: Option<String>,
+    #[serde(rename = "type")]
+    pub media_type: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ManualTmdbRequest {
+    #[serde(rename = "tmdbId")]
+    pub tmdb_id: i32,
+    #[serde(rename = "mediaType")]
+    pub media_type: String,
+    pub season: Option<i32>,
+    pub episode: Option<i32>,
+    #[serde(default, rename = "overwriteDescription")]
+    pub overwrite_description: bool,
+}
+
+/// `GET /api/tmdb/search?q=<query>&type=<multi|movie|tv>` (authenticated)
+pub async fn tmdb_search(
+    State(state): State<AppState>,
+    _auth: AuthUser,
+    Query(q): Query<TmdbSearchQuery>,
+) -> Response {
+    if !state.config.tmdb_configured() {
+        return Json(json!({ "configured": false, "results": [] })).into_response();
+    }
+    let query = q.q.unwrap_or_default();
+    let media_type = q.media_type.as_deref().filter(|m| *m == "movie" || *m == "tv");
+    match crate::tmdb::search_for_picker(&state, &query, media_type).await {
+        Ok(results) => Json(json!({ "configured": true, "results": results })).into_response(),
+        Err(err) => json_msg(StatusCode::BAD_GATEWAY, &err),
+    }
+}
+
+/// `POST /api/videos/:id/tmdb` (video owner or admin; non-adult videos only)
+pub async fn match_video_tmdb(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path(id_str): Path<String>,
+    payload: Result<Json<ManualTmdbRequest>, JsonRejection>,
+) -> Response {
+    let Ok(Json(req)) = payload else {
+        return json_msg(StatusCode::BAD_REQUEST, "Invalid payload");
+    };
+    let Some(db) = &state.db else {
+        return json_msg(StatusCode::SERVICE_UNAVAILABLE, "Database unavailable");
+    };
+    let Some(video_id) = resolve_video_uuid(db, &id_str).await else {
+        return json_msg(StatusCode::BAD_REQUEST, "Invalid video ID");
+    };
+
+    let row: Option<(Uuid, Option<bool>)> =
+        sqlx::query_as("SELECT uploader_id, is_adult FROM videos WHERE id = $1")
+            .bind(video_id)
+            .fetch_optional(db)
+            .await
+            .ok()
+            .flatten();
+    let Some((uploader_id, is_adult)) = row else {
+        return json_msg(StatusCode::NOT_FOUND, "Video not found");
+    };
+
+    if uploader_id != auth.user_id && !auth.is_admin {
+        return json_msg(StatusCode::FORBIDDEN, "Forbidden");
+    }
+    if is_adult == Some(true) {
+        return json_msg(
+            StatusCode::BAD_REQUEST,
+            "TMDB matching is disabled for adult videos",
+        );
+    }
+
+    match crate::tmdb::apply_manual_match(
+        &state,
+        video_id,
+        req.tmdb_id,
+        req.media_type.trim(),
+        req.season,
+        req.episode,
+        req.overwrite_description,
+    )
+    .await
+    {
+        Ok(video) => Json(json!({
+            "message": "TMDB metadata applied.",
+            "video": video,
+        }))
+        .into_response(),
+        Err(err) => json_msg(StatusCode::BAD_REQUEST, &err),
+    }
+}

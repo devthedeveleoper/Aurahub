@@ -46,6 +46,14 @@
 	import { Button } from '#lib/components/ui/button';
 	import { Input } from '#lib/components/ui/input';
 	import { Skeleton } from '#lib/components/ui/skeleton';
+	import {
+		Dialog,
+		DialogContent,
+		DialogHeader,
+		DialogTitle,
+		DialogDescription
+	} from '#lib/components/ui/dialog';
+	import TmdbPicker from '#lib/components/TmdbPicker.svelte';
 	import { goto } from '$app/navigation';
 
 	const queryClient = useQueryClient();
@@ -149,6 +157,7 @@
 		return list;
 	});
 	let adminVideosTotal = $derived(videosQuery.data?.pages?.[0]?.total ?? adminVideos.length);
+	let tmdbMatchVideo = $state<any>(null);
 
 	// Video moderation action: Toggle isAdult
 	let updatingVideoId = $state<string | null>(null);
@@ -1215,6 +1224,17 @@
 											<!-- Actions -->
 											<td class="p-3.5 text-right whitespace-nowrap">
 												<div class="inline-flex items-center gap-1">
+													{#if !v.isAdult}
+														<button
+															type="button"
+															onclick={() => (tmdbMatchVideo = v)}
+															class="rounded-[6px] p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+															title="Match with TMDB"
+															aria-label="Match with TMDB"
+														>
+															<Search class="h-4 w-4" />
+														</button>
+													{/if}
 													<a
 														href="/watch/{v.fileId || v.id}"
 														target="_blank"
@@ -2276,3 +2296,28 @@
 		{/if}
 	</div>
 {/if}
+
+<Dialog bind:open={() => !!tmdbMatchVideo, (open) => { if (!open) tmdbMatchVideo = null; }}>
+	<DialogContent class="max-h-[90dvh] w-[calc(100vw-1.5rem)] overflow-y-auto rounded-[6px] border border-[var(--border)] bg-[var(--surface)] p-4 text-[var(--text)] sm:max-w-[600px] sm:p-6">
+		<DialogHeader>
+			<DialogTitle class="text-base font-semibold">Match video with TMDB</DialogTitle>
+			<DialogDescription class="text-xs text-[var(--text-2)]">
+				{tmdbMatchVideo?.title || 'Search TMDB and apply canonical title, description, thumbnail, and tags.'}
+			</DialogDescription>
+		</DialogHeader>
+		{#if tmdbMatchVideo}
+			<TmdbPicker
+				videoId={tmdbMatchVideo.id}
+				initialQuery={tmdbMatchVideo.title}
+				hasDescription={!!tmdbMatchVideo.description?.trim()}
+				onApplied={(applied) => {
+					showToast(`Matched "${applied.title}" via TMDB.`);
+					tmdbMatchVideo = null;
+					queryClient.invalidateQueries({ queryKey: ['admin', 'videos'] });
+					queryClient.invalidateQueries({ queryKey: ['admin', 'tmdb-status'] });
+					queryClient.invalidateQueries({ queryKey: ['video'] });
+				}}
+			/>
+		{/if}
+	</DialogContent>
+</Dialog>
